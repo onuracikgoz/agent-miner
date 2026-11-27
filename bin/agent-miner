@@ -1,0 +1,365 @@
+#!/usr/bin/env node
+// agent-miner: run Claude Code agents in tmux, watch them on a local dashboard,
+// keep a task board they work through. No dependencies besides node, git, tmux, claude.
+import { execFileSync, spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { collectAgents, agentPane } from '../lib/agents.mjs';
+import * as B from '../lib/board.mjs';
+import { CONFIG_PATH, gitRoot, loadProject, rememberProject, resolveProjectName } from '../lib/project.mjs';
+import { HOME, projectDir, readJson } from '../lib/state.mjs';
+import { capture, hasSession, sendKey, sendText, tmuxSync, windowNames } from '../lib/tmux.mjs';
+
+const TOOL = dirname(dirname(realpathSync(fileURLToPath(import.meta.url))));
+const BIN = join(TOOL, 'bin');
+const PORT = Number(process.env.PORT || 7380);
+const DASH_SESSION = 'agent-miner';
+const sessionOf = (project) => `ad-${project}`;
+// The Claude Code binary to start (AGENT_MINER_CLAUDE overrides, e.g. a wrapper script).
+const CLAUDE = process.env.AGENT_MINER_CLAUDE || 'claude';
+
+const HELP = `agent-miner: Claude Code ajanlarını tmux'ta çalıştır, dashboard'dan izle ve yönet.
+
+Kurulum ve çalıştırma
+  agent-miner init [klasör]          projeye .claude/agent-miner.json ve örnek ajanları ekle
+  agent-miner up [klasör] [ajan…]    projenin ajanlarını ve dashboard'u başlat (http://127.0.0.1:${PORT})
+  agent-miner attach [proje]         tmux panellerine bak (Ctrl-b n/p: sonraki/önceki, Ctrl-b d: çık)
+  agent-miner status                 çalışan projeler ve ajanlar
+  agent-miner stop <ajan>            tek ajanı kapat
+  agent-miner down [proje]           projenin bütün ajanlarını kapat
+  agent-miner dash                   sadece dashboard sunucusu (ön planda)
+  agent-miner phone                  telefondan açma adresi ve QR (Tailscale)
+  agent-miner install                agent-miner komutunu PATH'e ekle
+
+Ajanlar arası (ajanların kendisi de kullanır)
+  agent-miner agents                 projedeki ajanlar ve durumları
+  agent-miner send <ajan> <metin…>   ajana prompt gönder (metin yoksa stdin)
+  agent-miner key <ajan> <tuş>       escape | enter | ctrl-c | shift-tab
+  agent-miner screen <ajan>          ajanın terminalinin son satırları
+  agent-miner project                proje ayarı (test komutu vb.)
+  agent-miner worktree new|rm|list [ad]
+
+Görev panosu
+  agent-miner board                  fazlar ve görevler
+  agent-miner board show <T#>
+  agent-miner board next             başlayabilecek ilk görev
+  agent-miner board phase "ad" [--note …]
+  agent-miner board add <F#> "başlık" [--desc …] [--deps T1,T2]
+  agent-miner board set <T#> alan=değer …   (status, assignee, branch, test, title, desc, phase, deps)
+  agent-miner board note <T#> "metin"
+  agent-miner board auto on|off      planlayıcının görevleri kendisi dağıtması
+  durumlar: ${Object.keys(B.STATUSES).join(', ')}
+
+Ortak seçenek: --project <ad>`;
+
+function die(msg) {
+  console.error(msg);
+  process.exit(1);
+}
+
+// Pulls "--name value" options out of argv.
+function takeOpts(args, names) {
+  const opts = {};
+  const rest = [];
+  for (let i = 0; i < args.length; i++) {
+    const m = args[i].match(/^--([a-z-]+)$/);
+    if (m && names.includes(m[1])) { opts[m[1]] = args[++i]; continue; }
+    if (m && names.includes(`${m[1]}!`)) { opts[m[1]] = true; continue; }
+    rest.push(args[i]);
+  }
+  return { opts, rest };
+}
+
+const sh = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+const need = (cmd, hint) => {
+  if (spawnSync('sh', ['-c', `command -v ${cmd}`]).status !== 0) die(`${cmd} bulunamadı. ${hint}`);
+};
+
+// ---------- settings passed to every agent ----------
+function writeSettings(p) {
+  const hook = [{ type: 'command', command: `node ${sh(join(TOOL, 'hooks', 'hook.mjs'))}`, timeout: 5 }];
+  const all = [{ hooks: hook }];
+  const any = [{ matcher: '*', hooks: hook }];
+  const settings = {
+    permissions: {
+      allow: ['Bash(agent-miner board:*)', 'Bash(agent-miner send:*)', 'Bash(agent-miner agents:*)', 'Bash(agent-miner project:*)', 'Bash(agent-miner screen:*)', ...p.allow],
+      deny: ['Bash(git push --force:*)', 'Bash(git push -f:*)', `Bash(git push origin ${p.baseBranch}:*)`, `Bash(git push origin HEAD:${p.baseBranch}:*)`,
+        'Bash(gh pr merge:*)', 'Bash(git reset --hard:*)', 'Bash(rm -rf:*)', 'Read(./.env)', 'Read(./**/.env)', ...p.deny],
+    },
+    statusLine: { type: 'command', command: `node ${sh(join(TOOL, 'hooks', 'statusline.mjs'))}`, padding: 0 },
+    hooks: { SessionStart: all, UserPromptSubmit: all, PreToolUse: any, PostToolUse: any, Notification: all, Stop: all, SessionEnd: all },
+  };
+  const file = join(projectDir(p.name), 'claude-settings.json');
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(settings, null, 2));
+  return file;
+}
+
+// ---------- worktrees ----------
+function worktreeNew(p, name) {
+  const dir = join(p.worktreesDir, name);
+  if (existsSync(dir)) return dir;
+  try { execFileSync('git', ['-C', p.repo, 'fetch', '-q', 'origin', p.baseBranch], { stdio: 'inherit' }); } catch { console.error(`uyarı: origin/${p.baseBranch} çekilemedi`); }
+  mkdirSync(p.worktreesDir, { recursive: true });
+  // Detached at the base; the developer opens a branch per task inside it.
+  execFileSync('git', ['-C', p.repo, 'worktree', 'add', '-q', '--detach', dir, `origin/${p.baseBranch}`], { stdio: 'inherit' });
+  return dir;
+}
+
+// ---------- dashboard ----------
+function tailscaleIp() {
+  for (const ts of ['tailscale', '/Applications/Tailscale.app/Contents/MacOS/Tailscale']) {
+    const r = spawnSync(ts, ['ip', '-4'], { encoding: 'utf8' });
+    if (r.status === 0 && r.stdout.trim()) return r.stdout.trim().split('\n')[0];
+  }
+  return null;
+}
+
+function dashToken() {
+  const f = join(HOME, 'dash-token');
+  if (!existsSync(f)) {
+    mkdirSync(HOME, { recursive: true });
+    writeFileSync(f, execFileSync('openssl', ['rand', '-hex', '16'], { encoding: 'utf8' }).trim(), { mode: 0o600 });
+  }
+  return readFileSync(f, 'utf8').trim();
+}
+
+function startDashboard(restart = false) {
+  const ip = tailscaleIp();
+  if (ip) dashToken();
+  const hosts = ip ? `127.0.0.1,${ip}` : '127.0.0.1';
+  const cmd = `PORT=${PORT} HOST=${hosts} node ${sh(join(TOOL, 'dashboard', 'serve.mjs'))}`;
+  if (!hasSession(DASH_SESSION)) {
+    tmuxSync('new-session', '-d', '-s', DASH_SESSION, '-n', 'dashboard');
+  } else if (restart) {
+    tmuxSync('send-keys', '-t', `${DASH_SESSION}:dashboard`, 'C-c');
+    spawnSync('sleep', ['0.5']);
+  } else {
+    return ip;
+  }
+  tmuxSync('send-keys', '-t', `${DASH_SESSION}:dashboard`, cmd, 'Enter');
+  return ip;
+}
+
+// ---------- commands ----------
+function cmdInit(dir = '.') {
+  const repo = gitRoot(resolve(dir)) || die(`Git reposu değil: ${dir}`);
+  const cfg = join(repo, CONFIG_PATH);
+  mkdirSync(join(repo, '.claude', 'agents'), { recursive: true });
+  if (!existsSync(cfg)) {
+    copyFileSync(join(TOOL, 'templates', 'agent-miner.json'), cfg);
+    const c = JSON.parse(readFileSync(cfg, 'utf8'));
+    c.project = basename(repo);
+    writeFileSync(cfg, JSON.stringify(c, null, 2) + '\n');
+    console.log(`yazıldı: ${cfg}`);
+  }
+  for (const f of readdirSync(join(TOOL, 'templates', 'agents'))) {
+    const dest = join(repo, '.claude', 'agents', f);
+    if (!existsSync(dest)) { copyFileSync(join(TOOL, 'templates', 'agents', f), dest); console.log(`yazıldı: ${dest}`); }
+  }
+  console.log('Ajan dosyalarını projene göre düzenle (test komutu, kurallar), sonra: agent-miner up');
+}
+
+function cmdUp(args) {
+  need('tmux', 'Kur: brew install tmux');
+  need(CLAUDE, 'Claude Code kurulu olmalı.');
+  const { opts, rest } = takeOpts(args, ['no-open!']);
+  let dir = '.';
+  if (rest[0] && (rest[0].includes('/') || rest[0] === '.' || existsSync(rest[0]))) dir = rest.shift();
+  const p = loadProject(dir);
+  rememberProject(p);
+  const settings = writeSettings(p);
+  const ip = startDashboard();
+  const session = sessionOf(p.name);
+  if (!hasSession(session)) tmuxSync('new-session', '-d', '-s', session, '-n', 'shell', '-c', p.repo);
+  const running = windowNames(session);
+  const wanted = rest.length ? new Set(rest) : null;
+  for (const a of p.agents) {
+    if (wanted && !wanted.has(a.name)) continue;
+    if (running.includes(a.name)) { console.log(`  ${a.name} zaten çalışıyor`); continue; }
+    const cwd = a.dir === 'main' ? p.repo : a.dir === 'worktree' ? worktreeNew(p, a.name) : p.rel(a.dir);
+    const env = `PATH=${sh(BIN)}:"$PATH" AGENT_MINER_PROJECT=${sh(p.name)} AGENT_MINER_AGENT=${sh(a.name)} AGENT_MINER_ROLE=${sh(a.agent)}`;
+    const flags = [`--agent ${sh(a.agent)}`, `-n ${sh(a.name)}`, `--permission-mode ${sh(a.permissionMode)}`, `--settings ${sh(settings)}`,
+      ...(a.model ? [`--model ${sh(a.model)}`] : []), ...a.addDirs.map((d) => `--add-dir ${sh(d)}`)];
+    tmuxSync('new-window', '-d', '-t', `${session}:`, '-n', a.name, '-c', cwd);
+    tmuxSync('send-keys', '-t', `${session}:${a.name}`, `${env} ${sh(CLAUDE)} ${flags.join(' ')}`, 'Enter');
+    console.log(`  ${a.name} (${a.agent}) → ${cwd}`);
+  }
+  console.log(`Dashboard: http://127.0.0.1:${PORT}${ip ? `   Telefon: agent-miner phone` : ''}`);
+  if (!opts['no-open'] && process.platform === 'darwin') spawnSync('sh', ['-c', `(sleep 2; open http://127.0.0.1:${PORT}) >/dev/null 2>&1 &`]);
+}
+
+function cmdPhone() {
+  const ip = tailscaleIp();
+  if (!ip) die('Tailscale bulunamadı ya da kapalı. Mac\'e ve telefona Tailscale kur, aynı hesapla gir, sonra tekrar dene.');
+  startDashboard(true);
+  const url = `http://${ip}:${PORT}/?token=${dashToken()}`;
+  console.log(`Telefonda aç (Tailscale açıkken): ${url}`);
+  const qr = spawnSync('qrencode', ['-t', 'ANSIUTF8', url], { stdio: 'inherit' });
+  if (qr.error) console.log('(QR kod için: brew install qrencode)');
+}
+
+function cmdInstall() {
+  const candidates = ['/opt/homebrew/bin', '/usr/local/bin', join(homedir(), '.local', 'bin')];
+  for (const d of candidates) {
+    try {
+      mkdirSync(d, { recursive: true });
+      const link = join(d, 'agent-miner');
+      if (existsSync(link)) { console.log(`zaten var: ${link}`); return; }
+      symlinkSync(join(BIN, 'agent-miner'), link);
+      console.log(`eklendi: ${link}`);
+      if (!process.env.PATH.split(':').includes(d)) console.log(`${d} PATH'te değil; ~/.zshrc'ye ekle: export PATH="${d}:$PATH"`);
+      return;
+    } catch {}
+  }
+  die('Bir PATH klasörüne yazılamadı.');
+}
+
+async function cmdAgents(project, json) {
+  const agents = await collectAgents(project);
+  if (json) return console.log(JSON.stringify(agents.map(({ events, ...a }) => a), null, 2));
+  if (!agents.length) return console.log('Ajan yok.');
+  for (const a of agents) {
+    const ctx = a.context?.usedPct == null ? '?' : `${Math.round(a.context.usedPct)}%`;
+    console.log(`${a.name.padEnd(10)} ${String(a.role || '').padEnd(10)} ${a.state.padEnd(8)} bağlam ${ctx.padEnd(4)} ${a.activity || ''}`);
+  }
+}
+
+async function paneOrDie(project, agent) {
+  return (await agentPane(project, agent)) || die(`${agent} bir tmux panelinde çalışmıyor (proje: ${project})`);
+}
+
+function readStdin() {
+  try { return readFileSync(0, 'utf8'); } catch { return ''; }
+}
+
+function printBoard(b) {
+  console.log(`Otomatik dağıtım: ${b.auto ? 'açık' : 'kapalı'}`);
+  if (!b.phases.length) return console.log('Faz yok. Ekle: agent-miner board phase "ad"');
+  for (const ph of b.phases) {
+    const tasks = b.tasks.filter((t) => t.phase === ph.id);
+    console.log(`\n${ph.id}  ${ph.title}  (${tasks.filter((t) => ['passed', 'merged'].includes(t.status)).length}/${tasks.length})`);
+    for (const t of tasks) {
+      const extra = [t.assignee && `@${t.assignee}`, t.branch, t.deps?.length && `bağımlı: ${t.deps.join(',')}`].filter(Boolean).join('  ');
+      console.log(`  ${t.id.padEnd(4)} ${t.status.padEnd(8)} ${t.title}${extra ? `   ${extra}` : ''}`);
+    }
+  }
+}
+
+function printTask(t) {
+  console.log(`${t.id} [${t.phase}] ${t.title}\ndurum: ${t.status} (${B.STATUSES[t.status]})\natanan: ${t.assignee || '-'}  branch: ${t.branch || '-'}  test: ${t.test || '-'}  bağımlı: ${(t.deps || []).join(',') || '-'}`);
+  if (t.desc) console.log(`\n${t.desc}`);
+  if (t.notes?.length) console.log('\nnotlar:\n' + t.notes.map((n) => `  ${n.at.slice(0, 16).replace('T', ' ')} ${n.by || ''}: ${n.text}`).join('\n'));
+}
+
+function cmdBoard(project, args) {
+  const by = process.env.AGENT_MINER_AGENT || 'onur';
+  const [sub, ...rest] = args;
+  const upd = (fn) => B.updateBoard(project, fn);
+  switch (sub) {
+    case undefined:
+    case 'list':
+      return printBoard(B.loadBoard(project));
+    case 'show':
+      return printTask(B.findTask(B.loadBoard(project), rest[0]));
+    case 'next': {
+      const t = B.nextTask(B.loadBoard(project));
+      return t ? printTask(t) : console.log('Başlayabilecek görev yok.');
+    }
+    case 'phase': {
+      const { opts, rest: r } = takeOpts(rest, ['note']);
+      const ph = upd((b) => B.addPhase(b, { title: r.join(' '), note: opts.note || '' }));
+      return console.log(`${ph.id} eklendi: ${ph.title}`);
+    }
+    case 'add': {
+      const { opts, rest: r } = takeOpts(rest, ['desc', 'deps']);
+      const [phase, ...title] = r;
+      const t = upd((b) => B.addTask(b, { phase, title: title.join(' '), desc: opts.desc || '', deps: opts.deps ? opts.deps.split(',').map((s) => s.trim()) : [], by }));
+      return console.log(`${t.id} eklendi: ${t.title}`);
+    }
+    case 'set': {
+      const [id, ...pairs] = rest;
+      const changes = Object.fromEntries(pairs.map((kv) => { const i = kv.indexOf('='); if (i < 1) die(`alan=değer bekleniyordu: ${kv}`); return [kv.slice(0, i), kv.slice(i + 1)]; }));
+      const t = upd((b) => B.setTask(b, id, changes, by));
+      return console.log(`${t.id}: ${t.status}${t.assignee ? ` @${t.assignee}` : ''}${t.branch ? ` ${t.branch}` : ''}`);
+    }
+    case 'note': {
+      const [id, ...text] = rest;
+      upd((b) => B.addNote(b, id, text.join(' '), by));
+      return console.log('not eklendi');
+    }
+    case 'rm':
+      upd((b) => (rest[0].startsWith('F') ? B.removePhase(b, rest[0]) : B.removeTask(b, rest[0])));
+      return console.log('silindi');
+    case 'auto':
+      upd((b) => { b.auto = rest[0] === 'on'; });
+      return console.log(`otomatik dağıtım ${rest[0] === 'on' ? 'açık' : 'kapalı'}`);
+    default:
+      die(`bilinmeyen: board ${sub}\n\n${HELP}`);
+  }
+}
+
+async function main() {
+  const { opts, rest: argv } = takeOpts(process.argv.slice(2), ['project', 'json!']);
+  const [cmd, ...args] = argv;
+  const project = () => resolveProjectName(opts.project);
+  switch (cmd) {
+    case 'init': return cmdInit(args[0]);
+    case 'up': return cmdUp(args);
+    case 'dash': {
+      const r = spawnSync('node', [join(TOOL, 'dashboard', 'serve.mjs')], { stdio: 'inherit' });
+      return process.exit(r.status ?? 0);
+    }
+    case 'phone': return cmdPhone();
+    case 'install': return cmdInstall();
+    case 'attach': {
+      const s = sessionOf(args[0] || project());
+      return spawnSync('tmux', process.env.TMUX ? ['switch-client', '-t', s] : ['attach', '-t', s], { stdio: 'inherit' });
+    }
+    case 'status': {
+      const r = spawnSync('tmux', ['list-windows', '-a', '-F', '#{session_name}  #{window_name}  #{pane_current_command}  #{pane_current_path}'], { encoding: 'utf8' });
+      return console.log((r.stdout || '').split('\n').filter((l) => l.startsWith('ad-') || l.startsWith(DASH_SESSION)).join('\n') || 'Çalışan ajan yok.');
+    }
+    case 'stop': {
+      const t = `${sessionOf(project())}:${args[0] || die('ajan adı?')}`;
+      spawnSync('tmux', ['send-keys', '-t', t, 'C-c']); spawnSync('sleep', ['0.3']);
+      spawnSync('tmux', ['send-keys', '-t', t, 'C-c']); spawnSync('sleep', ['0.5']);
+      return spawnSync('tmux', ['kill-window', '-t', t], { stdio: 'inherit' });
+    }
+    case 'down': {
+      const r = spawnSync('tmux', ['kill-session', '-t', sessionOf(args[0] || project())]);
+      return console.log(r.status === 0 ? 'Kapatıldı.' : 'Zaten kapalı.');
+    }
+    case 'agents': return cmdAgents(project(), opts.json);
+    case 'send': {
+      const [agent, ...words] = args;
+      const text = (words.join(' ') || readStdin()).trim() || die('Boş prompt');
+      await sendText(await paneOrDie(project(), agent || die('ajan adı?')), text);
+      return console.log(`${agent} ← gönderildi`);
+    }
+    case 'key': return sendKey(await paneOrDie(project(), args[0]), args[1]);
+    case 'screen': return console.log(await capture(await paneOrDie(project(), args[0]), Number(args[1]) || 40));
+    case 'project': {
+      const info = readJson(join(projectDir(project()), 'project.json'));
+      return console.log(JSON.stringify(info || { name: project() }, null, 2));
+    }
+    case 'worktree': {
+      const p = loadProject('.');
+      if (args[0] === 'new') return console.log(worktreeNew(p, args[1] || die('ad?')));
+      if (args[0] === 'rm') return execFileSync('git', ['-C', p.repo, 'worktree', 'remove', join(p.worktreesDir, args[1] || die('ad?'))], { stdio: 'inherit' });
+      return execFileSync('git', ['-C', p.repo, 'worktree', 'list'], { stdio: 'inherit' });
+    }
+    case 'board': return cmdBoard(project(), args);
+    case undefined:
+    case 'help':
+    case '-h':
+    case '--help':
+      return console.log(HELP);
+    default:
+      die(`bilinmeyen komut: ${cmd}\n\n${HELP}`);
+  }
+}
+
+main().catch((e) => die(e.message || String(e)));

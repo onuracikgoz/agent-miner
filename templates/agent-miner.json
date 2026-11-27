@@ -1,0 +1,12 @@
+{
+  "project": "my-app",
+  "baseBranch": "main",
+  "testCommand": "npm test",
+  "agents": [
+    { "name": "planner", "agent": "planner", "dir": "main" },
+    { "name": "dev1", "agent": "developer", "dir": "worktree", "permissionMode": "acceptEdits" },
+    { "name": "tester", "agent": "tester", "dir": "main" }
+  ],
+  "allow": [],
+  "deny": []
+}
