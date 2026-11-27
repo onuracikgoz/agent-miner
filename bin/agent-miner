@@ -2,7 +2,7 @@
 // agent-miner: run Claude Code agents in tmux, watch them on a local dashboard,
 // keep a task board they work through. No dependencies besides node, git, tmux, claude.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -146,15 +146,21 @@ function startDashboard(restart = false) {
   if (ip) dashToken();
   const hosts = ip ? `127.0.0.1,${ip}` : '127.0.0.1';
   const cmd = `PORT=${PORT} HOST=${hosts} node ${sh(join(TOOL, 'dashboard', 'serve.mjs'))}`;
+  // After an update (git pull) the running dashboard is restarted once, on the next up.
+  const codeVersion = String(Math.max(...['dashboard', 'lib'].flatMap((d) => readdirSync(join(TOOL, d)).map((f) => statSync(join(TOOL, d, f)).mtimeMs))));
+  const versionFile = join(HOME, 'dash-version');
+  const stale = (() => { try { return readFileSync(versionFile, 'utf8') !== codeVersion; } catch { return true; } })();
   if (!hasSession(DASH_SESSION)) {
     tmuxSync('new-session', '-d', '-s', DASH_SESSION, '-n', 'dashboard');
-  } else if (restart) {
+  } else if (restart || stale) {
     tmuxSync('send-keys', '-t', `${DASH_SESSION}:dashboard`, 'C-c');
     spawnSync('sleep', ['0.5']);
   } else {
     return ip;
   }
   tmuxSync('send-keys', '-t', `${DASH_SESSION}:dashboard`, cmd, 'Enter');
+  mkdirSync(HOME, { recursive: true });
+  writeFileSync(versionFile, codeVersion);
   return ip;
 }
 
