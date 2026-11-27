@@ -37,7 +37,7 @@ Projelerin varsayılan klasörü `~/agent-miner-projects`; değiştirmek için `
 
 ## Var olan bir projeye ekleme
 
-Dashboard'da **+ Maden → Var olan proje** (klasör yolu), ya da:
+Dashboard'da **+ Maden → Var olan proje** (klasör yolu), ya da proje klasöründe doğrudan `agent-miner up`. `.claude/agent-miner.json` yoksa varsayılan ekip (planner, dev1, tester) ve ajan dosyaları önce eklenir, var olanlara dokunulmaz. Elle yapmak istersen:
 
 ```bash
 cd ~/myprojects/projem

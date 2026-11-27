@@ -192,7 +192,7 @@ function cmdNew(args) {
   console.log('Dashboard\'da planlayıcıya fikrini yaz. Konuşup anlaşınca projenin dosyalarını ve görevlerini o kuracak.');
 }
 
-function cmdInit(dir = '.') {
+function cmdInit(dir = '.', fromUp = false) {
   const repo = gitRoot(resolve(dir)) || die(`Git reposu değil: ${dir}`);
   const cfg = join(repo, CONFIG_PATH);
   mkdirSync(join(repo, '.claude', 'agents'), { recursive: true });
@@ -207,7 +207,7 @@ function cmdInit(dir = '.') {
     const dest = join(repo, '.claude', 'agents', f);
     if (!existsSync(dest)) { copyFileSync(join(TOOL, 'templates', 'agents', f), dest); console.log(`yazıldı: ${dest}`); }
   }
-  console.log('Ajan dosyalarını projene göre düzenle (test komutu, kurallar), sonra: agent-miner up');
+  console.log(fromUp ? 'Varsayılan ekip eklendi. Test komutunu ve kuralları .claude/ altında projene göre düzenleyebilirsin.' : 'Ajan dosyalarını projene göre düzenle (test komutu, kurallar), sonra: agent-miner up');
 }
 
 function cmdUp(args) {
@@ -216,6 +216,9 @@ function cmdUp(args) {
   const { opts, rest } = takeOpts(args, ['no-open!']);
   let dir = '.';
   if (rest[0] && (rest[0].includes('/') || rest[0] === '.' || existsSync(rest[0]))) dir = rest.shift();
+  // A repo without agent-miner gets the default crew (planner, developer, tester) first.
+  const root = gitRoot(resolve(dir)) || die(`Git reposu değil: ${dir}. Önce: git init`);
+  if (!existsSync(join(root, CONFIG_PATH))) cmdInit(root, true);
   const p = loadProject(dir);
   rememberProject(p);
   const settings = writeSettings(p);
