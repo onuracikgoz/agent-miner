@@ -10,7 +10,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { homedir } from 'node:os';
 import { readFile, rm } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { agentPane, collectAgents, collectTests } from '../lib/agents.mjs';
@@ -61,13 +61,43 @@ const MODELS = ['haiku', 'sonnet', 'opus', 'default'];
 
 const DISPATCH_PROMPT = `Otomatik dağıtım açıldı. \`agent-miner board\` ve \`agent-miner agents\` ile durumu oku, boşta olan ajanlara sıradaki görevleri ver ve akışı yürüt (kuralların ajan tanımında).`;
 
+// Slash commands the agents can run besides Claude Code's own: custom commands and skills
+// from the project's and the user's .claude folders. Shown as suggestions in the prompt box.
+function frontDesc(file) {
+  const m = readText(file).match(/^---\n([\s\S]*?)\n---/);
+  const d = m && m[1].match(/^description:\s*(.+)$/m);
+  return d ? d[1].replace(/^["']|["']$/g, '').slice(0, 120) : '';
+}
+function customCommands(repo) {
+  const out = new Map();
+  for (const base of [repo && join(repo, '.claude'), join(homedir(), '.claude')].filter(Boolean)) {
+    const walk = (dir, prefix) => {
+      if (!existsSync(dir)) return;
+      for (const f of readdirSync(dir)) {
+        const full = join(dir, f);
+        if (statSync(full).isDirectory()) walk(full, prefix + f + ':');
+        else if (f.endsWith('.md')) { const name = prefix + f.slice(0, -3); if (!out.has(name)) out.set(name, frontDesc(full)); }
+      }
+    };
+    try { walk(join(base, 'commands'), ''); } catch {}
+    try {
+      const sk = join(base, 'skills');
+      if (existsSync(sk)) for (const f of readdirSync(sk)) {
+        const file = join(sk, f, 'SKILL.md');
+        if (existsSync(file) && !out.has(f)) out.set(f, frontDesc(file));
+      }
+    } catch {}
+  }
+  return [...out].map(([name, desc]) => ({ name, desc })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 async function projectState(project) {
   const panes = await livePanes();
   const agents = await collectAgents(project, panes);
   const info = readJson(join(projectDir(project), 'project.json'));
   return {
     project,
-    info: info ? { ...info, github: await githubUrl(info.repo) } : null,
+    info: info ? { ...info, github: await githubUrl(info.repo), commands: customCommands(info.repo) } : null,
     agents,
     tests: await collectTests(project),
     board: B.loadBoard(project),
