@@ -95,7 +95,7 @@ agent-miner down        # projenin ajanlarını kapat
 Dashboard bir maden sahnesi. Her proje üstte bir maden sekmesi, her ajan bir madenci: planlayıcı masasında plan çizer (ustabaşı), geliştirici damarı kazar, test ajanı cevherleri büyüteçle inceler. Çalışırken animasyonla çalışır, boştayken bekler, uzun süre boşsa uyur, onay beklerken başında kırmızı **!** yanar (istersen sesle de uyarır). Test geçen görevler soldaki vagonda cevher olarak birikir.
 
 - Madencinin üstündeki tabela: ad, bugün harcanan para, aktif görev başlığı, bağlam doluluğu.
-- **Madenciye tıkla**: ajanın gerçek terminali açılır (xterm.js, tmux'a bağlı). Claude'u Terminal'deki gibi kullanırsın: `/` komutları, ok tuşlarıyla seçim, login. Altındaki Esc, Tab, ↑, ↓, Enter, Ctrl-C düğmeleri telefonda işe yarar. Pencereyi kapatmak ajanı durdurmaz.
+- **Madenciye tıkla**: ajanın gerçek terminali açılır (xterm.js, tmux'a bağlı). Claude'u Terminal'deki gibi kullanırsın: `/` komutları, ok tuşlarıyla seçim, login. Altındaki Esc, Tab, ↑, ↓, Enter, Ctrl-C düğmeleri telefonda işe yarar. Geçmişi fare tekerleğiyle ya da telefonda parmakla kaydırırsın; en alta inince canlıya döner. Metin seçip kopyalamak için Mac'te Option, diğerlerinde Shift basılıyken sürükle. Pencereyi kapatmak ajanı durdurmaz.
 - Tabeladaki **i**: ayrıntılar (model seçimi, branch, klasör, son olaylar).
 - **📜 Görevler**: sağdan açılan defter. Fazlar ve görevler, testler, proje ayarı.
 - Üst bar: bugünün toplam harcaması ve plan limitleri.

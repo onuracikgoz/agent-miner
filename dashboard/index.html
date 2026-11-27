@@ -89,7 +89,7 @@
   #xt { flex: 1; min-height: 120px; background: #0b0910; border: 2px solid #000; padding: 4px; overflow: hidden; }
   #xt .xterm { height: 100%; }
   .xtwrap { flex: 1; min-height: 120px; position: relative; display: flex; }
-  #hist { position: absolute; inset: 0; margin: 0; background: #0b0910; color: #e8e2d4; border: 2px solid #ffd479; font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 8px; overflow: auto; -webkit-overflow-scrolling: touch; white-space: pre-wrap; overflow-wrap: anywhere; z-index: 3; }
+  #xt, #xt * { touch-action: none; }
   .keys { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .keys .btn { min-width: 40px; }
   textarea, input[type=text] { width: 100%; background: #0f0c15; border: 2px solid #000; outline: 1px solid var(--line); padding: 7px 8px; border-radius: 0; }
@@ -196,9 +196,8 @@
 <div id="term" class="win hidden">
   <header><span id="termTitle">terminal</span><button class="btn x" data-act="close-term">✕</button></header>
   <div class="body">
-    <div class="xtwrap"><div id="xt"></div><pre id="hist" class="hidden"></pre></div>
+    <div class="xtwrap"><div id="xt"></div></div>
     <div class="keys">
-      <button class="btn" id="histBtn" title="Geçmişi kaydırarak oku">⇡ Geçmiş</button>
       <button class="btn" data-tkey="esc" title="Çalışan turu durdurur, menüyü kapatır">Esc</button>
       <button class="btn" data-tkey="tab">Tab</button>
       <button class="btn" data-tkey="stab" title="İzin modunu değiştirir">⇧Tab</button>
@@ -664,7 +663,7 @@ async function openTerm(name) {
   if (!a?.canSend) return;
   try { await loadVendor(); } catch (e) { $('#termErr').textContent = e.message; return; }
   if (ui.term !== name) return;
-  const term = new Terminal({ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: innerWidth < 700 ? 11 : 13, cursorBlink: true, scrollback: 2000,
+  const term = new Terminal({ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: innerWidth < 700 ? 11 : 13, cursorBlink: true, scrollback: 2000, macOptionClickForcesSelection: true,
     theme: { background: '#0b0910', foreground: '#e8e2d4', cursor: '#ffd479', selectionBackground: '#5a4a30' } });
   const fit = new FitAddon.FitAddon(); term.loadAddon(fit);
   term.open($('#xt')); fit.fit();
@@ -674,41 +673,40 @@ async function openTerm(name) {
   ws.onmessage = (e) => term.write(typeof e.data === 'string' ? e.data : new Uint8Array(e.data));
   ws.onclose = () => { if (tt.ws === ws) { term.write('\r\n\x1b[33m[bağlantı kapandı; pencereyi kapatıp yeniden aç]\x1b[0m\r\n'); } };
   ws.onerror = () => { $('#termErr').textContent = 'Terminale bağlanılamadı.'; };
-  term.onData((d) => { if (!$('#hist').classList.contains('hidden')) showHist(false); if (ws.readyState === 1) ws.send('i' + d); });
+  term.onData((d) => { if (ws.readyState === 1) ws.send('i' + d); });
   term.onResize(({ cols, rows }) => ws.readyState === 1 && ws.send(`r${cols},${rows}`));
   tt.ro = new ResizeObserver(() => { try { fit.fit(); } catch {} }); tt.ro.observe($('#xt'));
   Object.assign(tt, { term, fit, ws });
   term.focus();
 }
 function closeTerm() {
-  ui.term = null; $('#term').classList.add('hidden'); $('#hist').classList.add('hidden'); $('#histBtn').textContent = '⇡ Geçmiş';
+  ui.term = null; $('#term').classList.add('hidden');
   const { ws, term, ro } = tt; Object.assign(tt, { term: null, fit: null, ws: null, ro: null });
   try { ro?.disconnect(); } catch {}
   try { ws?.close(); } catch {}
   try { term?.dispose(); } catch {}
   $('#xt').innerHTML = '';
 }
-// History: tmux owns the screen, so the browser has nothing to scroll. Swiping or wheeling
-// up opens the pane's last 3000 lines as plain text you can scroll; "Canlı" goes back.
-async function showHist(on) {
-  const h = $('#hist');
-  if (!on) { h.classList.add('hidden'); $('#histBtn').textContent = '⇡ Geçmiş'; tt.term?.focus(); return; }
-  if (!ui.term) return;
-  $('#histBtn').textContent = '⇣ Canlı';
-  h.textContent = '…'; h.classList.remove('hidden');
-  try { h.textContent = (await api(`/api/pane?project=${encodeURIComponent(ui.project)}&agent=${encodeURIComponent(ui.term)}&lines=3000`)).text || '(boş)'; }
-  catch (e) { h.textContent = e.message; }
-  h.scrollTop = h.scrollHeight;
+// Scrolling: tmux has mouse mode on for this view, so the wheel scrolls the agent's real
+// history (or Claude Code's own view). A finger drag is turned into wheel steps (xterm.js
+// does not do that on touch screens). Shift/Option-drag still selects text for copying.
+let touchY = null, touchMoved = false;
+function wheelSteps(n) {
+  const ws = tt.ws, term = tt.term; if (!ws || ws.readyState !== 1 || !term) return;
+  const seq = `\x1b[<${n < 0 ? 64 : 65};${Math.ceil(term.cols / 2)};${Math.ceil(term.rows / 2)}M`;
+  for (let i = 0; i < Math.min(10, Math.abs(n)); i++) ws.send('i' + seq);
 }
-$('#histBtn').addEventListener('mousedown', (e) => { e.preventDefault(); showHist($('#hist').classList.contains('hidden')); });
-$('#xt').addEventListener('wheel', (e) => { if (e.deltaY < 0 && $('#hist').classList.contains('hidden')) { e.preventDefault(); showHist(true); } }, { passive: false, capture: true });
-let touchY = null;
-$('#xt').addEventListener('touchstart', (e) => { touchY = e.touches[0].clientY; }, { passive: true, capture: true });
-$('#xt').addEventListener('touchmove', (e) => { if (touchY != null && e.touches[0].clientY - touchY > 40) { touchY = null; showHist(true); } }, { passive: true, capture: true });
-// Reaching the bottom of the history and pulling further returns to the live terminal.
-$('#hist').addEventListener('wheel', (e) => { const h = e.currentTarget; if (e.deltaY > 0 && h.scrollTop + h.clientHeight >= h.scrollHeight - 2) showHist(false); });
+$('#xt').addEventListener('touchstart', (e) => { touchY = e.touches[0].clientY; touchMoved = false; e.stopPropagation(); }, { passive: true, capture: true });
+$('#xt').addEventListener('touchmove', (e) => {
+  if (touchY == null) return;
+  const dy = e.touches[0].clientY - touchY, step = 18, n = Math.trunc(dy / step);
+  if (n) { wheelSteps(-n); touchY += n * step; touchMoved = true; }
+  e.preventDefault(); e.stopPropagation();
+}, { passive: false, capture: true });
+// A drag is not a tap: keep it from turning into a click (which would focus and reflow).
+$('#xt').addEventListener('touchend', (e) => { touchY = null; if (touchMoved) { e.preventDefault(); e.stopPropagation(); } }, { passive: false, capture: true });
 
-function termKey(k) { showHist(false); if (tt.ws?.readyState === 1) tt.ws.send('i' + TKEYS[k]); tt.term?.focus(); }
+function termKey(k) { if (tt.ws?.readyState === 1) tt.ws.send('i' + TKEYS[k]); tt.term?.focus(); }
 
 const MODELS = [['haiku', 'Haiku'], ['sonnet', 'Sonnet'], ['opus', 'Opus']];
 function modelOptions(current) {

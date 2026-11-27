@@ -259,7 +259,11 @@ function cmdUp(args) {
   const settings = writeSettings(p);
   const ip = startDashboard();
   const session = sessionOf(p.name);
-  if (!hasSession(session)) tmuxSync('new-session', '-d', '-s', session, '-n', 'shell', '-c', p.repo);
+  if (!hasSession(session)) {
+    tmuxSync('new-session', '-d', '-s', session, '-n', 'shell', '-c', p.repo);
+    // Long agent sessions: keep more scrollback than tmux's default 2000 lines.
+    tmuxSync('set-option', '-t', session, 'history-limit', '50000');
+  }
   const running = windowNames(session);
   const wanted = rest.length ? new Set(rest) : null;
   for (const a of p.agents) {
