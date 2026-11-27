@@ -22,7 +22,7 @@ git clone https://github.com/onuracikgoz/agent-miner ~/myprojects/agent-miner
 
 ## Sıfırdan proje
 
-Dashboard'da **+ Proje → Yeni proje**, ya da:
+Dashboard'da **+ Maden → Yeni proje**, ya da:
 
 ```bash
 agent-miner new "Balık Oyunu"     # ~/agent-miner-projects/balik-oyunu (--dir ile başka yer)
@@ -37,7 +37,7 @@ Projelerin varsayılan klasörü `~/agent-miner-projects`; değiştirmek için `
 
 ## Var olan bir projeye ekleme
 
-Dashboard'da **+ Proje → Var olan proje** (klasör yolu), ya da:
+Dashboard'da **+ Maden → Var olan proje** (klasör yolu), ya da:
 
 ```bash
 cd ~/myprojects/projem
@@ -87,11 +87,23 @@ agent-miner attach      # tmux panellerine bak (Ctrl-b n / p, çıkmak için Ctr
 agent-miner down        # projenin ajanlarını kapat
 ```
 
-İlk açılışta Claude Code her yeni klasör için "bu klasöre güveniyor musun" diye sorar; dashboard'daki **Onayla** ile geçebilirsin.
+İlk açılışta Claude Code her yeni klasör için "bu klasöre güveniyor musun" diye sorar; ajanın terminalindeki **Onayla** ile geçebilirsin.
+
+### Ekran
+
+Dashboard bir maden sahnesi. Her proje üstte bir maden sekmesi, her ajan bir madenci: planlayıcı masasında plan çizer (ustabaşı), geliştirici damarı kazar, test ajanı cevherleri büyüteçle inceler. Çalışırken animasyonla çalışır, boştayken bekler, uzun süre boşsa uyur, onay beklerken başında kırmızı **!** yanar (istersen sesle de uyarır). Test geçen görevler soldaki vagonda cevher olarak birikir.
+
+- Madencinin üstündeki tabela: ad, bugün harcanan para, aktif görev başlığı, bağlam doluluğu.
+- **Madenciye tıkla**: terminali açılır, canlı ekranı görürsün, prompt yazarsın (**Onayla**, **Durdur** düğmeleriyle).
+- Tabeladaki **i**: ayrıntılar (model seçimi, branch, klasör, son olaylar).
+- **📜 Görevler**: sağdan açılan defter. Fazlar ve görevler, testler, proje ayarı.
+- Üst bar: bugünün toplam harcaması ve plan limitleri.
+
+Telefonda madenciler büyük görünür, yana kaydırarak gezersin.
 
 ### Görev akışı
 
-1. Dashboard'da **+ Faz** ve **+ Görev** ile işleri gir, ya da planlayıcıya anlat: "Pazar panosunu fazlara ve görevlere böl." O `agent-miner board …` ile panoya yazar.
+1. Dashboard'da **📜 Görevler** defterini aç, **+ Faz** ve **+ Görev** ile işleri gir, ya da planlayıcıya anlat: "Pazar panosunu fazlara ve görevlere böl." O `agent-miner board …` ile panoya yazar.
 2. **Dağıtımı başlat**: otomatik dağıtımı açar ve planlayıcıyı uyandırır.
 3. Planlayıcı boştaki geliştiriciye sıradaki görevi verir (bağımlılıkları bitmiş, faz sırasıyla). Geliştirici kendi worktree'sinde `agent/T#-…` branch'i açar, kodlar, push'lar, planlayıcıya "hazır" der.
 4. Planlayıcı test ajanına gönderir. Test geçerse görev **Test geçti, merge bekliyor** olur ve geliştiriciye sıradaki görev gider. Kalırsa rapor nota yazılır, geliştirici düzeltir. Üç kez kalan görev **Takıldı** olur ve sana sorulur.

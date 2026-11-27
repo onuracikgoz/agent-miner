@@ -2,140 +2,248 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#14111c">
 <title>agent-miner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap">
 <style>
   :root {
-    --bg: #f6f5f2; --card: #ffffff; --line: #e3e0da; --text: #1f1d1a; --muted: #6f6a62;
-    --accent: #2f6fdb; --ok: #2e8b57; --warn: #c7811a; --bad: #c2413b; --idle: #8a8478;
-    --bar: #ece9e3; --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #17161a; --card: #1f1e23; --line: #33313a; --text: #ecebee; --muted: #9b98a3;
-      --accent: #6ea0ff; --ok: #4fbf82; --warn: #e3a440; --bad: #ef6a63; --idle: #8b8794; --bar: #2b2a31; }
+    --ink: #f4ead6; --dim: #b7a98f; --faint: #7d7160;
+    --wood: #6b4528; --wood-hi: #8d5e36; --wood-lo: #3f2816;
+    --panel: #221b2b; --panel-hi: #2e2539; --line: #4a3d5a;
+    --gold: #ffd34d; --red: #ff5a4f; --green: #6fe08a; --blue: #6fc6ff; --amber: #ffad3d;
+    --font: "Pixelify Sans", ui-monospace, Menlo, monospace;
+    --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-  header { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; z-index: 2; }
-  header h1 { font-size: 17px; margin: 0; }
-  nav.projects { display: flex; gap: 4px; flex-wrap: wrap; }
-  nav.projects button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-  nav.projects .dot { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 99px; font-size: 11px; background: var(--bad); color: #fff; }
-  .stat { display: flex; flex-direction: column; }
-  .stat b { font-size: 16px; font-variant-numeric: tabular-nums; }
-  .stat span, .muted { color: var(--muted); font-size: 12px; }
-  .limits { display: flex; gap: 16px; flex-wrap: wrap; }
-  .limit { min-width: 150px; }
-  main { padding: 16px 20px 40px; display: flex; flex-direction: column; gap: 22px; }
-  h2 { font-size: 15px; margin: 0 0 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .agents { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); }
-  @media (max-width: 600px) {
-    header { position: static; padding: 12px 16px; }
-    main { padding: 12px 16px 32px; }
-    .agents { grid-template-columns: 1fr; }
-  }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-  .card.need { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad), 0 0 18px -4px var(--bad); }
-  .top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .name { font-weight: 650; font-size: 15px; }
-  .role { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 0 8px; }
-  .badge { margin-left: auto; font-size: 12px; font-weight: 600; border-radius: 99px; padding: 2px 10px; color: #fff; white-space: nowrap; }
-  .s-working { background: var(--ok); } .s-waiting { background: var(--warn); } .s-idle { background: var(--idle); }
-  .s-offline, .s-ended, .s-unknown { background: transparent; color: var(--muted); border: 1px solid var(--line); }
-  .activity { font-family: var(--mono); font-size: 12.5px; background: var(--bar); border-radius: 6px; padding: 6px 8px; overflow-wrap: anywhere; }
-  .waiting { border-left: 3px solid var(--warn); padding-left: 8px; }
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .meter { height: 6px; background: var(--bar); border-radius: 99px; overflow: hidden; margin-top: 4px; }
-  .meter i { display: block; height: 100%; background: var(--accent); }
-  .meter i.hi { background: var(--warn); } .meter i.max { background: var(--bad); } .meter i.done { background: var(--ok); }
-  .kv { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
-  .kv b { color: var(--text); font-weight: 500; }
-  textarea, input[type=text] { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; }
-  textarea { min-height: 58px; resize: vertical; }
-  select { font: inherit; font-size: 12px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px; max-width: 100%; }
+  html, body { margin: 0; height: 100%; background: #14111c; color: var(--ink); font: 15px/1.35 var(--font); overflow: hidden; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  .hidden { display: none !important; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0 0 auto 0; z-index: 10; display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap;
+    padding: 8px 14px; background: linear-gradient(#2a1d14, #1d140e); border-bottom: 3px solid var(--wood-lo); box-shadow: 0 2px 0 #00000080; }
+  #hud .logo { font-weight: 700; font-size: 18px; color: var(--gold); text-shadow: 2px 2px 0 #000; letter-spacing: .5px; display: flex; align-items: center; gap: 8px; }
+  .mines { display: flex; gap: 6px; flex-wrap: wrap; }
+  .btn { background: linear-gradient(var(--wood-hi), var(--wood)); border: 2px solid var(--wood-lo); border-radius: 4px; padding: 3px 10px;
+    color: var(--ink); cursor: pointer; box-shadow: inset 0 1px 0 #ffffff30, 0 2px 0 #000; text-shadow: 1px 1px 0 #000; white-space: nowrap; }
+  .btn:hover { filter: brightness(1.12); }
+  .btn:active { transform: translateY(1px); box-shadow: inset 0 1px 0 #ffffff30; }
+  .btn.on { background: linear-gradient(#e0a93a, #a8731c); border-color: #5e3d0b; color: #1d1208; text-shadow: none; }
+  .btn.green { background: linear-gradient(#4fae62, #2f7a3f); border-color: #1d4a27; }
+  .btn.red { background: linear-gradient(#d0503f, #8f2e22); border-color: #4e1710; }
+  .btn:disabled { opacity: .45; cursor: default; filter: none; }
+  .btn .dot { display: inline-block; margin-left: 5px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--red); color: #fff; font-size: 11px; text-align: center; text-shadow: none; }
+  .stat { display: flex; align-items: center; gap: 6px; font-size: 15px; text-shadow: 1px 1px 0 #000; white-space: nowrap; }
+  .coin { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff4a8, var(--gold) 45%, #b8860b); box-shadow: 0 0 0 2px #6b4a0b; flex: none; }
+  .limit { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--dim); min-width: 110px; }
+  .bar { height: 8px; background: #0d0a12; border: 2px solid #000; position: relative; overflow: hidden; }
+  .bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#9be6ff, #3a9ccf); }
+  .bar.hi i { background: linear-gradient(#ffd98a, #d88a17); } .bar.max i { background: linear-gradient(#ff9a8f, #c42f22); }
+  .bar.ctx i { background: linear-gradient(#a8ff9b, #3fae3a); } .bar.ctx.hi i { background: linear-gradient(#ffe08a, #d39b19); } .bar.ctx.max i { background: linear-gradient(#ff9a8f, #c42f22); }
+  .spacer { flex: 1; }
+  .iconbtn { width: 32px; height: 30px; padding: 0; display: grid; place-items: center; }
+
+  /* ---------- scene ---------- */
+  #mine { position: fixed; left: 0; right: 0; bottom: 0; top: var(--hud-h, 52px); overflow-x: auto; overflow-y: hidden; background: #14111c;
+    scrollbar-width: thin; scrollbar-color: var(--wood) #14111c; -webkit-overflow-scrolling: touch; }
+  #stage { position: relative; }
+  #scene { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #plates { position: absolute; inset: 0; pointer-events: none; }
+  .plate { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; min-width: 150px; max-width: 220px;
+    background: linear-gradient(#3a2a1c, #2a1d13); border: 2px solid #000; outline: 2px solid var(--wood-hi); outline-offset: -4px;
+    padding: 6px 8px 7px; box-shadow: 0 3px 0 #000a; cursor: pointer; }
+  .plate::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 2px; height: 8px; background: #000; }
+  .plate.need { outline-color: var(--red); animation: pulse 1s steps(2) infinite; }
+  .plate.off { opacity: .6; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 3px #ff5a4f80, 0 3px 0 #000a; } }
+  .plate .top { display: flex; align-items: center; gap: 6px; }
+  .plate .nm { font-weight: 700; font-size: 15px; text-shadow: 1px 1px 0 #000; }
+  .plate .role { font-size: 11px; color: var(--dim); }
+  .plate .info { margin-left: auto; width: 20px; height: 20px; display: grid; place-items: center; border: 2px solid #000; background: var(--wood-hi); color: var(--ink);
+    font-size: 12px; font-weight: 700; cursor: pointer; padding: 0; }
+  .plate .money { display: flex; align-items: center; gap: 5px; font-size: 13px; margin-top: 3px; }
+  .plate .money .coin { width: 10px; height: 10px; box-shadow: 0 0 0 1px #6b4a0b; }
+  .plate .task { font-size: 12.5px; color: var(--dim); margin: 3px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .plate .task b { color: var(--gold); font-weight: 600; }
+  .plate .ctxrow { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--dim); }
+  .plate .ctxrow .bar { flex: 1; height: 7px; }
+  .plate .say { font-size: 12px; color: #ffcfc9; margin-top: 4px; white-space: normal; }
+  .hit { position: absolute; pointer-events: auto; cursor: pointer; }
+  .hit:hover { background: radial-gradient(#ffffff14, transparent 70%); }
+  #empty { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); text-align: center; max-width: 420px; padding: 18px; }
+  .scroll { background: #e9d7ae; color: #3a2614; border: 3px solid #000; box-shadow: inset 0 0 0 3px #c9ad74, 0 4px 0 #0008; padding: 12px 16px; font-size: 15px; }
+  .scroll b { color: #7a2c10; }
+  #kickoff { position: absolute; z-index: 2; max-width: 300px; }
+
+  /* ---------- windows ---------- */
+  .win { position: fixed; z-index: 30; background: var(--panel); border: 3px solid #000; outline: 3px solid var(--wood); box-shadow: 0 10px 0 #0008, 0 0 0 9999px #0006; display: flex; flex-direction: column; }
+  .win header { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: linear-gradient(var(--wood-hi), var(--wood)); border-bottom: 3px solid #000; font-weight: 700; text-shadow: 1px 1px 0 #000; }
+  .win header .x { margin-left: auto; }
+  .win .body { padding: 10px 12px; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+  #term { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(820px, calc(100vw - 24px)); height: min(620px, calc(100vh - 90px)); }
+  #term pre { flex: 1; margin: 0; background: #0b0910; color: #d9f5d0; font: 12.5px/1.35 var(--mono); padding: 10px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 2px solid #000; min-height: 120px; }
+  #term .body { flex: 1; }
+  textarea, input[type=text] { width: 100%; background: #0f0c15; border: 2px solid #000; outline: 1px solid var(--line); padding: 7px 8px; border-radius: 0; }
+  textarea { min-height: 62px; resize: vertical; font-family: var(--mono); font-size: 13px; }
   .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-  button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 7px; padding: 5px 10px; cursor: pointer; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button.small { font-size: 12px; padding: 2px 8px; }
-  button:disabled { opacity: .45; cursor: default; }
-  details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
-  pre { font-family: var(--mono); font-size: 11.5px; background: var(--bar); border-radius: 6px; padding: 8px; max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
-  ul.events { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12px; max-height: 180px; overflow: auto; }
-  ul.events li { padding: 2px 0; border-bottom: 1px dashed var(--line); overflow-wrap: anywhere; }
-  ul.events time { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 6px; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  td, th { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { color: var(--muted); font-weight: 500; font-size: 12px; }
-  .t-passed { color: var(--ok); } .t-failed, .t-error { color: var(--bad); } .t-running { color: var(--warn); }
-  .empty { color: var(--muted); text-align: center; padding: 28px; }
-  .err { color: var(--bad); font-size: 12px; }
-  .table-wrap { overflow-x: auto; }
-  /* board */
-  .phase { background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; }
-  .phase > summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 10px 14px; color: var(--text); font-size: 14px; }
+  .err { color: #ff9a8f; font-size: 13px; }
+  .muted { color: var(--dim); font-size: 13px; }
+  #details { right: 16px; top: calc(var(--hud-h, 52px) + 14px); width: min(380px, calc(100vw - 24px)); max-height: calc(100vh - var(--hud-h, 52px) - 30px); box-shadow: 0 10px 0 #0008; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .kv { font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
+  .kv b { color: var(--ink); font-weight: 600; }
+  .big { font-size: 18px; font-weight: 700; color: var(--ink); }
+  select { background: #0f0c15; border: 2px solid #000; padding: 2px 4px; }
+  ul.events { list-style: none; margin: 0; padding: 0; font-size: 12.5px; max-height: 220px; overflow: auto; font-family: var(--mono); }
+  ul.events li { padding: 3px 0; border-bottom: 1px dashed var(--line); overflow-wrap: anywhere; color: var(--dim); }
+  ul.events time { color: var(--faint); margin-right: 6px; }
+
+  /* ---------- quest log (drawer) ---------- */
+  #quest { position: fixed; z-index: 20; top: var(--hud-h, 52px); right: 0; bottom: 0; width: min(470px, 100vw); transform: translateX(100%); transition: transform .25s steps(6);
+    background: #e9d7ae; color: #3a2614; border-left: 4px solid #000; box-shadow: inset 6px 0 0 #c9ad74, -6px 0 0 #0006; display: flex; flex-direction: column; }
+  #quest.open { transform: none; }
+  #quest header { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 3px solid #b8955a; font-weight: 700; font-size: 18px; }
+  #quest .tabs { display: flex; gap: 4px; padding: 8px 14px 0; }
+  #quest .tabs button { background: #d4bd8b; border: 2px solid #8a6a3a; border-bottom: none; padding: 3px 12px; cursor: pointer; color: #3a2614; }
+  #quest .tabs button.on { background: #f3e6c4; }
+  #quest .qbody { flex: 1; overflow: auto; padding: 10px 14px 30px; background: #f3e6c4; border-top: 2px solid #8a6a3a; }
+  #quest .muted, #quest .kv { color: #7a5f3c; }
+  #quest .err { color: #a3281a; }
+  #quest input[type=text], #quest textarea { background: #fffaf0; color: #3a2614; outline-color: #c9ad74; border-color: #8a6a3a; }
+  #quest select { background: #fffaf0; color: #3a2614; border-color: #8a6a3a; }
+  .phase { margin-bottom: 12px; border: 2px solid #8a6a3a; background: #fbf3dd; }
+  .phase > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-weight: 700; }
   .phase > summary::-webkit-details-marker { display: none; }
-  .phase > summary .meter { flex: 0 0 120px; margin: 0; }
-  .phase > summary .count { margin-left: auto; }
-  .phase-body { padding: 0 14px 12px; display: flex; flex-direction: column; gap: 6px; }
-  .task { border: 1px solid var(--line); border-radius: 8px; }
-  .task > summary { list-style: none; display: grid; grid-template-columns: 42px 1fr auto; gap: 8px; align-items: center; padding: 7px 10px; color: var(--text); font-size: 13.5px; }
+  .phase > summary .bar { flex: 0 0 90px; height: 8px; border-width: 2px; background: #d9c69a; }
+  .phase > summary .bar i { background: linear-gradient(#a8ff9b, #3fae3a); }
+  .phase > summary .cnt { margin-left: auto; font-weight: 400; font-size: 13px; color: #7a5f3c; }
+  .pbody { padding: 0 10px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .task { border: 2px solid #c9ad74; background: #fffaf0; }
+  .task > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 34px 1fr auto; gap: 6px; align-items: center; padding: 5px 8px; }
   .task > summary::-webkit-details-marker { display: none; }
-  .task .id { font-family: var(--mono); font-size: 12px; color: var(--muted); }
-  .task .meta { font-size: 12px; color: var(--muted); grid-column: 2 / 4; overflow-wrap: anywhere; }
-  .pill { font-size: 11.5px; border-radius: 99px; padding: 1px 8px; border: 1px solid var(--line); white-space: nowrap; }
-  .st-todo { color: var(--muted); } .st-doing { color: #fff; background: var(--accent); border-color: var(--accent); }
-  .st-testing { color: #fff; background: var(--warn); border-color: var(--warn); } .st-failed, .st-blocked { color: #fff; background: var(--bad); border-color: var(--bad); }
-  .st-passed { color: var(--ok); border-color: var(--ok); } .st-merged { color: #fff; background: var(--ok); border-color: var(--ok); }
-  .task-body { padding: 4px 10px 10px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
-  .task-body .desc { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
-  .fields label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
-  .fields select, .fields input { font-size: 13px; }
-  .notes { list-style: none; margin: 0; padding: 0; font-size: 12px; max-height: 200px; overflow: auto; }
-  .notes li { padding: 3px 0; border-bottom: 1px dashed var(--line); overflow-wrap: anywhere; }
-  .addform { display: none; flex-direction: column; gap: 6px; border: 1px dashed var(--line); border-radius: 8px; padding: 10px; }
+  .task .id { font-size: 12px; color: #7a5f3c; }
+  .task .meta { grid-column: 2 / 4; font-size: 12px; color: #7a5f3c; overflow-wrap: anywhere; }
+  .pill { font-size: 11.5px; padding: 1px 7px; border: 2px solid #000; white-space: nowrap; color: #fff; text-shadow: 1px 1px 0 #0008; }
+  .st-todo { background: #9a8a6e; } .st-doing { background: #3a84c9; } .st-testing { background: #d88a17; } .st-failed, .st-blocked { background: #c42f22; }
+  .st-passed { background: #3fae3a; } .st-merged { background: #6a4bb0; }
+  .tbody { padding: 4px 8px 8px; display: flex; flex-direction: column; gap: 7px; font-size: 14px; }
+  .tbody .desc { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .fields label { font-size: 12px; color: #7a5f3c; display: flex; flex-direction: column; gap: 2px; }
+  .notes { list-style: none; margin: 0; padding: 0; font-size: 12.5px; max-height: 160px; overflow: auto; }
+  .notes li { padding: 2px 0; border-bottom: 1px dashed #c9ad74; overflow-wrap: anywhere; }
+  .addform { display: none; flex-direction: column; gap: 6px; border: 2px dashed #b8955a; padding: 8px; margin: 4px 0; }
   .addform.open { display: flex; }
-  .projform { margin: 12px 20px 0; background: var(--card); }
-  .projinfo { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 12.5px; color: var(--muted); }
-  .projinfo code { font-family: var(--mono); font-size: 12px; color: var(--text); overflow-wrap: anywhere; }
-  .projinfo a { color: var(--accent); }
-  .kickoff { border: 1px solid var(--accent); border-radius: 10px; padding: 10px 14px; background: var(--card); }
-  .switch { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; }
+  .qbtn { background: #d4bd8b; border: 2px solid #6b4a24; padding: 2px 10px; cursor: pointer; color: #3a2614; box-shadow: 0 2px 0 #6b4a24; }
+  .qbtn.primary { background: #3fae3a; color: #fff; text-shadow: 1px 1px 0 #0008; border-color: #1d5a1b; box-shadow: 0 2px 0 #1d5a1b; }
+  .qbtn:disabled { opacity: .5; cursor: default; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td, th { text-align: left; padding: 4px 5px; border-bottom: 1px dashed #c9ad74; vertical-align: top; }
+  th { color: #7a5f3c; font-weight: 400; }
+  .t-passed { color: #2c7d28; } .t-failed, .t-error { color: #a3281a; } .t-running { color: #a7650b; }
+
+  #projwin { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100vw - 24px)); }
+  #projwin pre { margin: 0; background: #0b0910; font: 12px/1.35 var(--mono); padding: 8px; white-space: pre-wrap; max-height: 160px; overflow: auto; }
+  #toast { position: fixed; z-index: 40; left: 50%; bottom: 18px; transform: translateX(-50%); }
+
+  @media (max-width: 640px) {
+    #hud { gap: 6px 10px; padding: 6px 10px; }
+    #hud .logo span { display: none; }
+    .limit { min-width: 80px; }
+    .plate { min-width: 132px; max-width: 170px; padding: 5px 6px; }
+    .plate .nm { font-size: 14px; }
+    #details { right: 8px; left: 8px; width: auto; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>agent-miner</h1>
-  <nav class="projects" id="projects"></nav>
-  <button class="small" data-act="toggle-form" data-form="project" title="Yeni proje aç ya da var olan bir klasörü ekle">+ Proje</button>
-  <div class="stat"><b id="active">–</b><span>çalışıyor / bekliyor</span></div>
-  <div class="stat"><b id="today">–</b><span>bugün, tüm projeler (API karşılığı)</span></div>
-  <div class="limits" id="limits"></div>
-  <span class="muted" id="updated" style="margin-left:auto"></span>
-</header>
-<div class="addform projform" data-form-body="project">
-  <b>Yeni proje</b>
-  <span class="muted">Boş bir klasör ve git reposu açılır, içinde sadece planlayıcı başlar. Ona fikrini yaz; konuşup anlaşınca projenin dosyalarını, ekibini ve görevlerini o kurar.</span>
-  <div class="row"><input type="text" name="name" placeholder="Proje adı (ör. balik-oyunu)" style="flex:1;min-width:180px"><button class="primary small" data-act="new-project">Oluştur</button></div>
-  <b style="margin-top:8px">Var olan proje</b>
-  <span class="muted">Bir git reposunun klasörü. Ayar ve ajan dosyaları yoksa eklenir, sonra ajanlar başlar.</span>
-  <div class="row"><input type="text" name="dir" placeholder="~/myprojects/collection-fishing" style="flex:1;min-width:180px"><button class="small" data-act="add-project">Ekle ve başlat</button></div>
-  <pre class="out" hidden></pre><span class="err"></span>
+<div id="hud">
+  <div class="logo"><canvas id="logoPick" width="16" height="16" style="width:24px;height:24px;image-rendering:pixelated"></canvas><span>agent-miner</span></div>
+  <div class="mines" id="mines"></div>
+  <button class="btn" data-act="open-proj" title="Yeni proje ya da var olan klasör">+ Maden</button>
+  <div class="spacer"></div>
+  <div class="stat" title="Bugün, tüm projeler (API karşılığı)"><span class="coin"></span><b id="gold">–</b></div>
+  <div id="limits" style="display:flex;gap:10px"></div>
+  <button class="btn iconbtn" data-act="sound" id="soundBtn" title="Biri seni bekleyince ses">🔕</button>
+  <button class="btn" data-act="quest" id="questBtn">📜 Görevler</button>
 </div>
-<main id="main"><div class="empty">Yükleniyor…</div></main>
+
+<div id="mine">
+  <div id="stage">
+    <canvas id="scene"></canvas>
+    <div id="hits"></div>
+    <div id="plates"></div>
+    <div id="kickoff" class="scroll hidden"></div>
+    <div id="empty" class="scroll hidden"></div>
+  </div>
+</div>
+
+<aside id="quest">
+  <header>📜 <span id="qtitle">Görev defteri</span><button class="qbtn" style="margin-left:auto" data-act="quest">Kapat</button></header>
+  <div class="tabs"><button data-tab="tasks" class="on">Görevler</button><button data-tab="tests">Testler</button><button data-tab="info">Proje</button></div>
+  <div class="qbody" id="qbody"></div>
+</aside>
+
+<div id="term" class="win hidden">
+  <header><span id="termTitle">terminal</span><button class="btn x" data-act="close-term">✕</button></header>
+  <div class="body">
+    <pre id="termOut">…</pre>
+    <textarea id="termIn" placeholder="Prompt yaz, ⌘/Ctrl + Enter ile gönder"></textarea>
+    <div class="row">
+      <button class="btn green" data-act="term-send">Gönder</button>
+      <button class="btn" data-act="term-key" data-key="enter" title="İzin sorusunda seçili seçeneği onaylar">Onayla (Enter)</button>
+      <button class="btn red" data-act="term-key" data-key="escape" title="Çalışan turu durdurur ya da izni reddeder">Durdur (Esc)</button>
+      <span class="err" id="termErr"></span>
+    </div>
+  </div>
+</div>
+
+<div id="details" class="win hidden">
+  <header><span id="detTitle">ajan</span><button class="btn x" data-act="close-det">✕</button></header>
+  <div class="body" id="detBody"></div>
+</div>
+
+<div id="projwin" class="win hidden">
+  <header>⛏ Maden aç<button class="btn x" data-act="close-proj">✕</button></header>
+  <div class="body">
+    <b>Yeni proje</b>
+    <span class="muted">Boş bir klasör ve git reposu açılır, içinde sadece planlayıcı başlar. Ona fikrini anlat; anlaşınca projenin dosyalarını, ekibi ve görevleri o kurar.</span>
+    <div class="row"><input type="text" id="newName" placeholder="Proje adı (ör. balık oyunu)" style="flex:1;min-width:160px"><button class="btn green" data-act="new-project">Oluştur</button></div>
+    <b>Var olan proje</b>
+    <span class="muted">Bir git reposunun klasörü. Ayar ve ajan dosyaları yoksa eklenir, sonra ajanlar başlar.</span>
+    <div class="row"><input type="text" id="addDir" placeholder="~/myprojects/collection-fishing" style="flex:1;min-width:160px"><button class="btn" data-act="add-project">Ekle</button></div>
+    <pre id="projOut" class="hidden"></pre><span class="err" id="projErr"></span>
+  </div>
+</div>
+
+<div id="toast" class="scroll hidden"></div>
 
 <script>
+'use strict';
+// =====================================================================
+// data + api
+// =====================================================================
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const usd = (n) => (n == null ? '–' : '$' + n.toFixed(2));
 const STATE = { working: 'Çalışıyor', waiting: 'Seni bekliyor', idle: 'Boşta', offline: 'Panel yok', ended: 'Kapandı', unknown: '?' };
-const ui = {
-  project: (() => { try { return localStorage.getItem('am.project'); } catch { return null; } })(),
-  drafts: {}, openPanes: new Set(), openEvents: new Set(), openTasks: new Set(), closedPhases: new Set(), openForms: new Set(),
-};
-let last = null;
+const ROLE = { planner: ['Ustabaşı', '📐'], developer: ['Madenci', '⛏'], tester: ['Kontrolcü', '🔍'] };
+const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
+const ui = { project: store('am.project'), sound: store('am.sound') === '1', term: null, det: null, tab: 'tasks', quest: false,
+  openTasks: new Set(), closedPhases: new Set(), openForms: new Set(), lastWaiting: 0 };
+let S = null; // last project state
+let O = null; // last overview
 
+async function api(path, body) {
+  if (body) body = { project: ui.project, ...body };
+  const res = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-AM': '1' }, body: JSON.stringify(body) } : {});
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
 function ago(iso) {
   if (!iso) return '';
   const s = Math.max(0, (Date.now() - new Date(iso)) / 1000);
@@ -146,275 +254,580 @@ function ago(iso) {
 }
 const clock = (iso) => new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const stamp = (iso) => new Date(iso).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-function meter(pct, cls) {
-  if (pct == null) return '<div class="meter"></div>';
-  cls ||= pct >= 85 ? 'max' : pct >= 60 ? 'hi' : '';
-  return `<div class="meter"><i class="${cls}" style="width:${Math.min(100, pct)}%"></i></div>`;
+const barCls = (p) => (p >= 85 ? 'max' : p >= 60 ? 'hi' : '');
+const bar = (p, extra = '') => `<div class="bar ${extra} ${barCls(p ?? 0)}"><i style="width:${Math.min(100, p ?? 0)}%"></i></div>`;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 3500); }
+
+// =====================================================================
+// pixel art
+// =====================================================================
+const PAL = {
+  skin: '#f0c59a', skinS: '#c98e62', eye: '#2a1e1a', belt: '#4a3020', boot: '#2b2320', lamp: '#fff3a0', lampOff: '#6b6460',
+  wood: '#8a5a32', woodD: '#5e3c20', metal: '#c9d1dc', metalD: '#7f8896',
+};
+const ROLEPAL = {
+  developer: { helm: '#f2c230', helmS: '#b88a17', shirt: '#c0503a', shirtS: '#8e3626', over: '#3b5ba5', overS: '#2c447d' },
+  planner: { helm: '#ececec', helmS: '#a9a9b5', shirt: '#4a8f5c', shirtS: '#356a43', over: '#5b4a8a', overS: '#433666' },
+  tester: { helm: '#3fb6c8', helmS: '#2a8190', shirt: '#8c5bb5', shirtS: '#674086', over: '#3d6b4a', overS: '#2c4f36' },
+};
+const BEARDS = ['#6b3f22', '#2e2420', '#a8562b', '#d9c48a', '#8a8a8a'];
+// 14 x 16, facing right. H helmet h brim L lamp S skin s nose B beard E eye C shirt O overalls o shade W belt K boots
+const BODY = [
+  '....HHHHH.....',
+  '...HHHHHHHL...',
+  '..hhhhhhhhh...',
+  '...BSSSSS.....',
+  '...BSSSES.....',
+  '...BSSSSSs....',
+  '....BBBBB.....',
+  '...CCCCCC.....',
+  '..CCCCCCCC....',
+  '..COOOOOOC....',
+  '..OOOOOOOO....',
+  '..OWWWWWWO....',
+  '..OOOOOOOO....',
+  '..OOO..OOO....',
+  '..ooo..ooo....',
+  '..KKK..KKKK...',
+];
+function hashStr(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+
+function px(g, x, y, c) { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), 1, 1); }
+function line(g, x0, y0, x1, y1, c) {
+  x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
+  for (;;) { px(g, x0, y0, c); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
 }
 
-async function api(path, body) {
-  if (body) body = { project: ui.project, ...body };
-  const res = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-AM': '1' }, body: JSON.stringify(body) } : {});
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || res.statusText);
-  return data;
+// Draws one miner at (x, y) = top-left, with pose data.
+function drawMiner(g, x, y, a, pose) {
+  const p = ROLEPAL[a.role] || ROLEPAL.developer;
+  const beard = BEARDS[hashStr(a.name) % BEARDS.length];
+  const grey = pose.off;
+  const col = (c) => (grey ? greyOf(c) : c);
+  const map = { H: p.helm, h: p.helmS, L: pose.lampOn ? PAL.lamp : PAL.lampOff, S: PAL.skin, s: PAL.skinS, B: beard, E: PAL.eye, C: p.shirt, O: p.over, o: p.overS, W: PAL.belt, K: PAL.boot };
+  const bob = pose.bob || 0;
+  for (let r = 0; r < BODY.length; r++) {
+    for (let c = 0; c < 14; c++) {
+      let ch = BODY[r][c]; if (ch === '.') continue;
+      if (ch === 'E' && pose.blink) ch = 'S';
+      const dy = r < 13 ? bob : 0; // legs stay planted
+      px(g, x + c, y + r + dy, col(map[ch]));
+    }
+  }
+  // back arm (only when idle-ish)
+  const sh = { x: x + 9, y: y + 8 + bob };
+  if (!pose.hand) {
+    px(g, x + 1, y + 8 + bob, col(p.shirtS)); px(g, x + 1, y + 9 + bob, col(p.shirtS)); px(g, x + 1, y + 10 + bob, col(PAL.skin));
+    px(g, x + 10, y + 8 + bob, col(p.shirt)); px(g, x + 10, y + 9 + bob, col(p.shirt)); px(g, x + 10, y + 10 + bob, col(PAL.skin));
+  } else {
+    line(g, sh.x, sh.y, pose.hand.x, pose.hand.y, col(p.shirt));
+    px(g, pose.hand.x, pose.hand.y, col(PAL.skin));
+  }
+  if (pose.tool === 'pick' && pose.hand) drawPick(g, pose.hand.x, pose.hand.y, pose.angle, col);
+  if (pose.tool === 'glass' && pose.hand) drawGlass(g, pose.hand.x, pose.hand.y, col);
+  if (pose.tool === 'pen' && pose.hand) line(g, pose.hand.x, pose.hand.y, pose.hand.x + 2, pose.hand.y - 3, col('#2a2a2a'));
+}
+function greyOf(c) {
+  const n = parseInt(c.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const v = Math.round((r * 0.3 + g * 0.59 + b * 0.11) * 0.55);
+  return `rgb(${v},${v},${v + 6})`;
+}
+function drawPick(g, hx, hy, ang, col) {
+  // handle from the hand outwards along ang; head perpendicular at the tip
+  const L = 9, ex = hx + Math.cos(ang) * L, ey = hy + Math.sin(ang) * L;
+  line(g, hx, hy, ex, ey, col(PAL.wood));
+  const nx = Math.cos(ang + Math.PI / 2), ny = Math.sin(ang + Math.PI / 2);
+  line(g, ex - nx * 4, ey - ny * 4, ex + nx * 3, ey + ny * 3, col(PAL.metal));
+  px(g, ex + nx * 3, ey + ny * 3, col(PAL.metalD));
+}
+function drawGlass(g, hx, hy, col) {
+  line(g, hx, hy, hx + 3, hy - 3, col(PAL.woodD));
+  const cx = hx + 5, cy = hy - 5;
+  for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) px(g, cx + Math.cos(a) * 2.6, cy + Math.sin(a) * 2.6, col('#d8d2c4'));
+  px(g, cx - 1, cy - 1, col('#bfefff')); px(g, cx, cy, col('#7fd3f0'));
 }
 
-function limitsHtml(rl) {
-  if (!rl || typeof rl !== 'object') return '';
-  const label = { five_hour: '5 saatlik limit', seven_day: 'Haftalık limit', seven_day_opus: 'Haftalık (Opus)' };
-  return Object.entries(rl).filter(([, v]) => v && typeof v === 'object').map(([k, v]) => {
-    const pct = v.used_percentage ?? v.utilization ?? null;
-    const reset = v.resets_at ? `, sıfırlanma ${new Date(typeof v.resets_at === 'number' ? v.resets_at * 1000 : v.resets_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}` : '';
-    return `<div class="limit stat"><span>${esc(label[k] || k)}: ${pct == null ? '?' : Math.round(pct) + '%'}${reset}</span>${meter(pct)}</div>`;
+// =====================================================================
+// scene
+// =====================================================================
+const SPACING = 76, LEFT = 74;
+let H = 180, FLOOR = 150;
+const canvas = $('#scene'), ctx = canvas.getContext('2d');
+const low = document.createElement('canvas'), g = low.getContext('2d');
+const bg = document.createElement('canvas'), bgg = bg.getContext('2d');
+let W = 320, SCALE = 3, stations = [], particles = [], t0 = performance.now(), lastSpark = {};
+
+function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+
+function layout() {
+  const hud = $('#hud').getBoundingClientRect().height;
+  document.documentElement.style.setProperty('--hud-h', hud + 'px');
+  const area = $('#mine');
+  const ah = window.innerHeight - hud, aw = window.innerWidth;
+  const agents = S?.agents?.length || 0;
+  const need = LEFT + Math.max(1, agents) * SPACING + 30;
+  // As big as fits both ways; the wall grows to fill the height, a long crew scrolls sideways.
+  // On a phone keep the miners big and let the crew scroll sideways, one station at a time.
+  SCALE = aw < 700 ? Math.max(3, Math.min(4, Math.floor(ah / 150)))
+    : Math.max(2, Math.min(Math.floor(ah / 150), Math.floor(aw / need)));
+  H = Math.max(150, Math.floor(ah / SCALE)); FLOOR = H - 30;
+  W = Math.max(Math.ceil(aw / SCALE), need);
+  canvas.width = W * SCALE; canvas.height = H * SCALE;
+  canvas.style.width = W * SCALE + 'px'; canvas.style.height = H * SCALE + 'px';
+  $('#stage').style.width = W * SCALE + 'px'; $('#stage').style.height = H * SCALE + 'px';
+  area.style.overflowX = W * SCALE > aw + 2 ? 'auto' : 'hidden';
+  low.width = W; low.height = H; bg.width = W; bg.height = H;
+  placeStations();
+  paintBackground();
+  // A narrow screen opens on the first miner rather than on the empty cart.
+  if (aw < 700 && stations.length && layout.shownFor !== ui.project) {
+    layout.shownFor = ui.project;
+    area.scrollLeft = Math.max(0, (stations[0].x + 12) * SCALE - aw / 2);
+  }
+}
+
+function placeStations() {
+  const list = S?.agents || [];
+  const order = { planner: 0, developer: 1, tester: 2 };
+  const sorted = [...list].sort((a, b) => (order[a.role] ?? 1) - (order[b.role] ?? 1) || a.name.localeCompare(b.name));
+  const span = (W - LEFT - 20) / Math.max(1, sorted.length);
+  const step = Math.max(SPACING, Math.min(span, 170));
+  const start = LEFT + Math.max(0, (W - LEFT - 20 - step * sorted.length) / 2);
+  stations = sorted.map((a, i) => ({ a, x: Math.round(start + step * i + step * 0.3), seed: hashStr(a.name) }));
+}
+
+function paintBackground() {
+  const R = rng(7);
+  // rock wall
+  for (let y = 0; y < FLOOR; y++) for (let x = 0; x < W; x++) {
+    const n = R();
+    const depth = y / FLOOR;
+    const base = y < 22 ? [28, 24, 36] : [42 + depth * 8, 36 + depth * 6, 54 + depth * 6];
+    const k = n < 0.08 ? -10 : n > 0.94 ? 10 : 0;
+    bgg.fillStyle = `rgb(${base[0] + k},${base[1] + k},${base[2] + k})`; bgg.fillRect(x, y, 1, 1);
+  }
+  // rock blocks: soft darker outlines
+  bgg.fillStyle = 'rgba(0,0,0,.22)';
+  for (let i = 0; i < W / 9; i++) { const x = Math.floor(R() * W), y = 24 + Math.floor(R() * (FLOOR - 40)), w = 6 + Math.floor(R() * 14); bgg.fillRect(x, y, w, 1); bgg.fillRect(x + w, y - 5, 1, 6); }
+  bgg.fillStyle = 'rgba(255,255,255,.05)';
+  for (let i = 0; i < W / 9; i++) { const x = Math.floor(R() * W), y = 24 + Math.floor(R() * (FLOOR - 40)), w = 5 + Math.floor(R() * 10); bgg.fillRect(x, y, w, 1); }
+  // ceiling jag
+  for (let x = 0; x < W; x++) { const h = 20 + Math.floor(Math.sin(x * 0.21) * 2 + Math.sin(x * 0.07) * 3 + R() * 2); bgg.fillStyle = '#1a1622'; bgg.fillRect(x, 0, 1, h); }
+  // floor
+  for (let y = FLOOR; y < H; y++) for (let x = 0; x < W; x++) {
+    const n = R(); const k = n < 0.1 ? -8 : n > 0.93 ? 8 : 0;
+    bgg.fillStyle = y === FLOOR ? '#5c4632' : `rgb(${70 + k - (y - FLOOR)},${53 + k - (y - FLOOR)},${38 + k - (y - FLOOR) * 0.5})`; bgg.fillRect(x, y, 1, 1);
+  }
+  // rails
+  const ry = FLOOR + 18;
+  for (let x = 0; x < W; x += 7) { bgg.fillStyle = '#4a321d'; bgg.fillRect(x, ry - 1, 4, 4); }
+  bgg.fillStyle = '#9aa2ad'; bgg.fillRect(0, ry - 2, W, 1); bgg.fillRect(0, ry + 2, W, 1);
+  bgg.fillStyle = '#5b626d'; bgg.fillRect(0, ry - 1, W, 1); bgg.fillRect(0, ry + 3, W, 1);
+  // support beams between stations and at the edges
+  const beams = [8];
+  for (let i = 0; i < stations.length; i++) beams.push(stations[i].x - 30);
+  beams.push(W - 14);
+  for (const bx of beams) {
+    bgg.fillStyle = '#6e4826'; bgg.fillRect(bx, 18, 5, FLOOR - 18);
+    bgg.fillStyle = '#8d5e36'; bgg.fillRect(bx, 18, 1, FLOOR - 18);
+    bgg.fillStyle = '#3f2816'; bgg.fillRect(bx + 4, 18, 1, FLOOR - 18);
+  }
+  bgg.fillStyle = '#6e4826'; bgg.fillRect(0, 16, W, 5); bgg.fillStyle = '#8d5e36'; bgg.fillRect(0, 16, W, 1); bgg.fillStyle = '#3f2816'; bgg.fillRect(0, 20, W, 1);
+  // ore veins per developer station, props for others
+  for (const st of stations) {
+    const R2 = rng(st.seed);
+    if (st.a.role === 'planner') drawTable(bgg, st.x + 13, FLOOR);
+    else if (st.a.role === 'tester') drawOreCrate(bgg, st.x + 15, FLOOR, R2);
+    else drawVein(bgg, st.x + 20, FLOOR - 34, R2);
+  }
+  // entrance + cart at left
+  drawCart(bgg, 18, FLOOR + 6);
+}
+const ORE = [['#ffd34d', '#b8860b', '#fff4a8'], ['#6fd6ff', '#2f8fbf', '#d9f6ff'], ['#c08cff', '#7a4fc0', '#ecdcff'], ['#5fe08a', '#2f9a52', '#d8ffe5']];
+function drawVein(b, x, y, R) {
+  const ore = ORE[Math.floor(R() * ORE.length)];
+  b.fillStyle = 'rgba(0,0,0,.35)'; b.fillRect(x - 2, y - 2, 18, 30);
+  for (let i = 0; i < 26; i++) {
+    const gx = x + Math.floor(R() * 14), gy = y + Math.floor(R() * 26);
+    b.fillStyle = ore[1]; b.fillRect(gx, gy, 2, 2); b.fillStyle = ore[0]; b.fillRect(gx, gy, 1, 1);
+    if (R() < 0.25) { b.fillStyle = ore[2]; b.fillRect(gx + 1, gy, 1, 1); }
+  }
+}
+function drawTable(b, x, floor) {
+  b.fillStyle = '#5e3c20'; b.fillRect(x, floor - 12, 2, 12); b.fillRect(x + 20, floor - 12, 2, 12);
+  b.fillStyle = '#8a5a32'; b.fillRect(x - 2, floor - 14, 26, 3); b.fillStyle = '#a8703e'; b.fillRect(x - 2, floor - 14, 26, 1);
+  b.fillStyle = '#e9d7ae'; b.fillRect(x + 2, floor - 17, 12, 3); b.fillStyle = '#6fa8dc'; b.fillRect(x + 4, floor - 16, 6, 1);
+  b.fillStyle = '#c9ad74'; b.fillRect(x + 15, floor - 16, 6, 2);
+}
+function drawOreCrate(b, x, floor, R) {
+  b.fillStyle = '#6e4826'; b.fillRect(x, floor - 11, 18, 11); b.fillStyle = '#8d5e36'; b.fillRect(x, floor - 11, 18, 1); b.fillRect(x, floor - 6, 18, 1);
+  b.fillStyle = '#3f2816'; b.fillRect(x, floor - 11, 1, 11); b.fillRect(x + 17, floor - 11, 1, 11);
+  for (let i = 0; i < 12; i++) { const o = ORE[Math.floor(R() * ORE.length)]; const gx = x + 2 + Math.floor(R() * 13), gy = floor - 14 + Math.floor(R() * 3); b.fillStyle = o[1]; b.fillRect(gx, gy, 2, 2); b.fillStyle = o[0]; b.fillRect(gx, gy, 1, 1); }
+}
+function drawCart(b, x, y) {
+  b.fillStyle = '#5b626d'; b.fillRect(x, y - 12, 30, 12); b.fillStyle = '#7f8896'; b.fillRect(x, y - 12, 30, 2); b.fillStyle = '#3c4048'; b.fillRect(x + 2, y - 9, 26, 8);
+  b.fillStyle = '#1e1e22'; b.fillRect(x + 4, y, 6, 4); b.fillRect(x + 20, y, 6, 4); b.fillStyle = '#9aa2ad'; b.fillRect(x + 6, y + 1, 2, 2); b.fillRect(x + 22, y + 1, 2, 2);
+}
+
+function lanternSpots() {
+  const spots = [];
+  for (const st of stations) spots.push({ x: st.x - 28, y: 30 });
+  spots.push({ x: 24, y: 30 });
+  return spots;
+}
+
+function poseFor(st, t) {
+  const a = st.a, s = a.state;
+  const phase = (t / 1000 + (st.seed % 1000) / 333);
+  const base = { x: st.x, y: FLOOR - 16, lampOn: s !== 'offline' && s !== 'ended', off: s === 'offline' || s === 'ended' };
+  base.blink = (phase % 4.2) < 0.12;
+  if (s === 'working') {
+    if (a.role === 'planner') {
+      const w = Math.sin(phase * 9);
+      return { ...base, hand: { x: st.x + 14 + Math.round(w), y: FLOOR - 18 }, tool: 'pen', bob: 0 };
+    }
+    if (a.role === 'tester') {
+      const w = Math.sin(phase * 2.5);
+      return { ...base, hand: { x: st.x + 13 + Math.round(w * 2), y: FLOOR - 9 + Math.round(Math.abs(w) * -2) }, tool: 'glass', bob: 0 };
+    }
+    // developer: swing cycle 0.9s; raise then strike
+    const c = (phase * 1.1) % 1;
+    let ang;
+    if (c < 0.55) ang = -2.4 + (c / 0.55) * 0.6;           // wind up (back over the head)
+    else if (c < 0.75) ang = -1.8 + ((c - 0.55) / 0.2) * 2.2; // fast strike forward
+    else ang = 0.4;                                           // impact, hold
+    if (c >= 0.75 && (lastSpark[a.name] || 0) < Math.floor(phase * 1.1)) { lastSpark[a.name] = Math.floor(phase * 1.1); spark(st.x + 21, FLOOR - 22, st.seed); }
+    const hx = st.x + 10 + Math.round(Math.cos(ang) * 1.5), hy = FLOOR - 7 + Math.round(Math.sin(ang) * 2) - 2;
+    return { ...base, hand: { x: hx, y: hy }, tool: 'pick', angle: ang - 0.6, bob: c > 0.75 ? 1 : 0 };
+  }
+  if (s === 'waiting') return { ...base, bob: Math.floor(phase * 3) % 2 ? -1 : 0, hand: { x: st.x + 11, y: FLOOR - 20 } };
+  if (s === 'offline' || s === 'ended') return { ...base, bob: 1 };
+  return { ...base, bob: Math.floor(phase * 1.2) % 2 };
+}
+
+function spark(x, y, seed) {
+  const R = rng(seed + performance.now());
+  for (let i = 0; i < 7; i++) particles.push({ x, y, vx: -0.3 - R() * 1.2, vy: -0.8 - R() * 1.3, life: 0.45 + R() * 0.3, c: R() < 0.5 ? '#fff6b0' : '#ffb43d' });
+  for (let i = 0; i < 3; i++) particles.push({ x, y: y + 2, vx: -0.2 - R() * 0.5, vy: -0.2, life: 1.2, c: '#6d6176', rock: true });
+}
+
+function frame(now) {
+  const t = now - t0, dt = 1 / 60;
+  if (!stations.length && !S) { requestAnimationFrame(frame); return; }
+  g.clearRect(0, 0, W, H);
+  g.drawImage(bg, 0, 0);
+  // cart gems = finished tasks
+  const done = (S?.board?.tasks || []).filter((x) => x.status === 'passed' || x.status === 'merged').length;
+  const R = rng(99);
+  for (let i = 0; i < Math.min(done, 24); i++) { const o = ORE[i % ORE.length]; const gx = 20 + 2 + Math.floor(R() * 24), gy = FLOOR + 6 - 14 - Math.floor(i / 8) * 2 + Math.floor(R() * 2); g.fillStyle = o[1]; g.fillRect(gx, gy, 2, 2); g.fillStyle = o[0]; g.fillRect(gx, gy, 1, 1); }
+  // lanterns
+  const lamps = lanternSpots();
+  for (const l of lamps) { g.fillStyle = '#3f2816'; g.fillRect(l.x, l.y - 6, 1, 6); g.fillStyle = '#2b2320'; g.fillRect(l.x - 2, l.y, 5, 6); g.fillStyle = '#ffcf6a'; g.fillRect(l.x - 1, l.y + 1, 3, 4); g.fillStyle = '#fff3c0'; g.fillRect(l.x, l.y + 2, 1, 2); }
+  // miners
+  for (const st of stations) {
+    const pose = poseFor(st, t);
+    // planner faces the table, tester the crate, developer the vein: all to the right
+    drawMiner(g, pose.x, pose.y, st.a, pose);
+    if (st.a.state === 'waiting' && Math.floor(t / 400) % 2 === 0) drawBang(g, st.x + 5, FLOOR - 28);
+    if ((st.a.state === 'idle' && idleLong(st.a)) || st.a.state === 'offline' || st.a.state === 'ended') drawZ(g, st.x + 12, FLOOR - 22, t, st.seed);
+  }
+  // particles
+  particles = particles.filter((p) => (p.life -= dt) > 0);
+  for (const p of particles) { p.x += p.vx; p.y += p.vy; p.vy += p.rock ? 0.08 : 0.12; if (p.y > FLOOR - 1) { p.y = FLOOR - 1; p.vy = 0; p.vx *= 0.6; } px(g, p.x, p.y, p.c); }
+  // lighting: darken, then cut light holes
+  g.save();
+  g.globalCompositeOperation = 'multiply';
+  g.fillStyle = 'rgb(120,110,150)'; g.fillRect(0, 0, W, H);
+  g.restore();
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  const flick = (i) => 1 + Math.sin(t / 130 + i * 1.7) * 0.05 + Math.sin(t / 53 + i) * 0.03;
+  lamps.forEach((l, i) => glow(g, l.x, l.y + 3, 46 * flick(i), 'rgba(255,190,90,0.20)'));
+  for (const st of stations) if (st.a.state !== 'offline' && st.a.state !== 'ended') glow(g, st.x + 11, FLOOR - 15, st.a.state === 'working' ? 30 : 18, 'rgba(255,240,170,0.16)');
+  g.restore();
+  // blit
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(low, 0, 0, W * SCALE, H * SCALE);
+  requestAnimationFrame(frame);
+}
+function glow(c, x, y, r, color) { const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, color); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(x - r, y - r, r * 2, r * 2); }
+function drawBang(c, x, y) { c.fillStyle = '#000'; c.fillRect(x - 1, y - 1, 5, 10); c.fillStyle = '#ff5a4f'; c.fillRect(x, y, 3, 6); c.fillRect(x, y + 7, 3, 2); c.fillStyle = '#ffd0cb'; c.fillRect(x, y, 1, 5); }
+function drawZ(c, x, y, t, seed) {
+  const k = ((t / 1600) + (seed % 100) / 100) % 1;
+  c.globalAlpha = 1 - k; c.fillStyle = '#cfc6e8';
+  const zx = x + Math.round(k * 6), zy = y - Math.round(k * 10);
+  c.fillRect(zx, zy, 3, 1); px(c, zx + 1, zy + 1, '#cfc6e8'); c.fillRect(zx, zy + 2, 3, 1);
+  c.globalAlpha = 1;
+}
+function idleLong(a) { return a.updatedAt && Date.now() - new Date(a.updatedAt) > 120000; }
+
+// =====================================================================
+// overlay: nameplates and hit boxes
+// =====================================================================
+function myTask(a) {
+  const tasks = S?.board?.tasks || [];
+  return tasks.find((t) => t.assignee === a.name && ['doing', 'testing', 'failed'].includes(t.status)) || null;
+}
+function renderPlates() {
+  const plates = $('#plates'), hits = $('#hits');
+  const platesHtml = stations.map((st) => {
+    const a = st.a, ctxp = a.context?.usedPct;
+    const tk = myTask(a);
+    const role = ROLE[a.role] || ['Ajan', '⛏'];
+    const off = a.state === 'offline' || a.state === 'ended';
+    const job = tk ? `<b>${esc(tk.id)}</b> ${esc(tk.title)}` : a.state === 'working' ? esc(a.activity || 'Çalışıyor') : esc(STATE[a.state] || a.state);
+    return `<div class="plate ${a.state === 'waiting' ? 'need' : ''} ${off ? 'off' : ''}" data-agent="${esc(a.name)}" style="left:${(st.x + 7) * SCALE}px;top:${(FLOOR - 34) * SCALE}px">
+      <div class="top"><span>${role[1]}</span><span class="nm">${esc(a.name)}</span><span class="role">${role[0]}</span><button class="info" data-act="details" title="Detaylar">i</button></div>
+      <div class="money"><span class="coin"></span>${usd(a.cost?.today ?? a.cost?.session)} <span class="muted" style="font-size:11px">bugün</span></div>
+      <div class="task" title="${esc(tk ? tk.title : a.activity || '')}">${job}</div>
+      <div class="ctxrow"><span>Bağlam</span>${bar(ctxp, 'ctx')}<span>${ctxp == null ? '?' : Math.round(ctxp) + '%'}</span></div>
+      ${a.state === 'waiting' && a.lastMessage ? `<div class="say">“${esc(a.lastMessage)}”</div>` : ''}
+    </div>`;
   }).join('');
+  // Only touch the DOM when something changed, so a click in progress is not lost.
+  if (plates.dataset.html !== platesHtml) { plates.innerHTML = platesHtml; plates.dataset.html = platesHtml; }
+  const hitsHtml = stations.map((st) => `<div class="hit" data-agent="${esc(st.a.name)}" title="Terminali aç" style="left:${(st.x - 4) * SCALE}px;top:${(FLOOR - 22) * SCALE}px;width:${32 * SCALE}px;height:${24 * SCALE}px"></div>`).join('');
+  if (hits.dataset.html !== hitsHtml) { hits.innerHTML = hitsHtml; hits.dataset.html = hitsHtml; }
+  // planner kickoff hint
+  const ko = $('#kickoff');
+  const planner = stations.find((s) => s.a.role === 'planner');
+  if (S?.info?.stage === 'kickoff' && planner) {
+    ko.classList.remove('hidden');
+    ko.style.left = Math.max(8, (planner.x + 40) * SCALE) + 'px'; ko.style.top = (34) * SCALE + 'px';
+    ko.innerHTML = `<b>Yeni maden!</b> Ustabaşına fikrini anlat: <b>üstüne tıkla</b> ve yaz. Konuşup anlaşınca projeyi, ekibi ve görevleri o kuracak.`;
+  } else ko.classList.add('hidden');
+  const empty = $('#empty');
+  if (!O?.projects?.length) { empty.classList.remove('hidden'); empty.innerHTML = '<b>Henüz maden yok.</b><br>Üstteki <b>+ Maden</b> ile yeni bir proje aç ya da var olan bir klasörü ekle.'; }
+  else if (!stations.length) { empty.classList.remove('hidden'); empty.innerHTML = `<b>Bu madende kimse yok.</b><br>${S?.info?.repo ? 'Ajanları başlatmak için:' : ''}<br><button class="btn green" data-act="up" style="margin-top:8px">⛏ Ekibi başlat</button>`; }
+  else empty.classList.add('hidden');
 }
 
-// ---------- agents ----------
+// =====================================================================
+// HUD, windows, quest log
+// =====================================================================
+function renderHud() {
+  $('#mines').innerHTML = (O?.projects || []).map((p) => `<button class="btn ${p.name === ui.project ? 'on' : ''}" data-project="${esc(p.name)}">⛰ ${esc(p.name)}${p.waiting ? `<span class="dot">${p.waiting}</span>` : ''}</button>`).join('');
+  $('#gold').textContent = usd(O?.today);
+  const rl = O?.rateLimits;
+  const label = { five_hour: '5 saat', seven_day: 'Hafta', seven_day_opus: 'Opus' };
+  $('#limits').innerHTML = rl ? Object.entries(rl).filter(([, v]) => v && typeof v === 'object').map(([k, v]) => {
+    const p = v.used_percentage ?? v.utilization ?? null;
+    return `<div class="limit" title="Plan limiti"><span>${esc(label[k] || k)} ${p == null ? '?' : Math.round(p) + '%'}</span>${bar(p)}</div>`;
+  }).join('') : '';
+  const open = (S?.board?.tasks || []).filter((t) => !['passed', 'merged'].includes(t.status)).length;
+  $('#questBtn').innerHTML = `📜 Görevler${open ? `<span class="dot" style="background:#3a84c9">${open}</span>` : ''}`;
+  $('#soundBtn').textContent = ui.sound ? '🔔' : '🔕';
+  const waiting = (O?.projects || []).reduce((n, p) => n + p.waiting, 0);
+  document.title = waiting ? `(${waiting}) agent-miner` : 'agent-miner';
+  if (ui.sound && waiting > ui.lastWaiting) ding();
+  ui.lastWaiting = waiting;
+}
+
+function ding() {
+  try {
+    const ac = ding.ac || (ding.ac = new (window.AudioContext || window.webkitAudioContext)());
+    [880, 1320].forEach((f, i) => { const o = ac.createOscillator(), gn = ac.createGain(); o.type = 'square'; o.frequency.value = f; gn.gain.setValueAtTime(0.06, ac.currentTime + i * 0.12); gn.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + i * 0.12 + 0.25); o.connect(gn).connect(ac.destination); o.start(ac.currentTime + i * 0.12); o.stop(ac.currentTime + i * 0.12 + 0.3); });
+  } catch {}
+}
+
+function agentByName(n) { return (S?.agents || []).find((a) => a.name === n); }
+
+function openTerm(name) {
+  ui.term = name; $('#term').classList.remove('hidden');
+  const a = agentByName(name);
+  $('#termTitle').textContent = `${(ROLE[a?.role] || ['', '⛏'])[1]} ${name} · terminal`;
+  $('#termErr').textContent = a?.canSend ? '' : 'Bu ajan bir tmux panelinde çalışmıyor.';
+  $('#termOut').textContent = '…'; loadTerm(); setTimeout(() => $('#termIn').focus(), 50);
+}
+async function loadTerm() {
+  if (!ui.term) return;
+  const pre = $('#termOut'), atBottom = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 30;
+  try { pre.textContent = (await api(`/api/pane?project=${encodeURIComponent(ui.project)}&agent=${encodeURIComponent(ui.term)}`)).text || '(boş)'; }
+  catch (e) { pre.textContent = e.message; }
+  if (atBottom) pre.scrollTop = pre.scrollHeight;
+}
+async function termSend() {
+  const box = $('#termIn'), text = box.value.trim(); if (!text) return;
+  try { await api('/api/send', { agent: ui.term, text }); box.value = ''; $('#termErr').textContent = ''; setTimeout(loadTerm, 500); }
+  catch (e) { $('#termErr').textContent = e.message; }
+}
+
 const MODELS = [['haiku', 'Haiku'], ['sonnet', 'Sonnet'], ['opus', 'Opus']];
 function modelOptions(current) {
-  const cur = String(current || '').toLowerCase();
-  const hit = MODELS.find(([id]) => cur.includes(id));
-  const head = hit ? '' : `<option value="" selected>${esc(current || '–')}</option>`;
-  return head + MODELS.map(([id, label]) => `<option value="${id}" ${hit && hit[0] === id ? 'selected' : ''}>${hit && hit[0] === id ? esc(current) : label}</option>`).join('');
+  const cur = String(current || '').toLowerCase(), hit = MODELS.find(([id]) => cur.includes(id));
+  return (hit ? '' : `<option value="" selected>${esc(current || '–')}</option>`) + MODELS.map(([id, l]) => `<option value="${id}" ${hit && hit[0] === id ? 'selected' : ''}>${hit && hit[0] === id ? esc(current) : l}</option>`).join('');
 }
-
-function agentCard(a, tasks) {
-  const ctx = a.context || {};
-  const ctxText = ctx.usedPct == null ? '–' : `${Math.round(ctx.usedPct)}%`;
-  const tokens = ctx.usedTokens ? `${Math.round(ctx.usedTokens / 1000)}k / ${Math.round((ctx.size || 0) / 1000)}k` : '';
-  const waiting = a.state === 'waiting';
-  const mine = tasks.filter((t) => t.assignee === a.name && ['doing', 'testing', 'failed'].includes(t.status));
-  return `<section class="card${waiting ? ' need' : ''}" data-agent="${esc(a.name)}">
-    <div class="top"><span class="name">${esc(a.name)}</span>${a.role ? `<span class="role">${esc(a.role)}</span>` : ''}
-      <span class="badge s-${a.state}">${STATE[a.state] || a.state}</span></div>
-    <div class="activity">${esc(a.activity || '—')}<div class="muted">${ago(a.updatedAt)}</div></div>
-    ${waiting && a.lastMessage ? `<div class="waiting">${esc(a.lastMessage)}</div>` : ''}
-    ${mine.length ? `<div class="kv">Görev: ${mine.map((t) => `<b>${esc(t.id)}</b> ${esc(t.title)}`).join(', ')}</div>` : ''}
-    <div class="grid">
-      <div class="stat"><span>Bağlam</span><b>${ctxText}</b>${meter(ctx.usedPct)}<span>${tokens}</span></div>
-      <div class="stat"><span>Bu oturum</span><b>${usd(a.cost?.session)}</b><span>${a.cost?.linesAdded != null ? `+${a.cost.linesAdded} / −${a.cost.linesRemoved ?? 0} satır` : ''}</span></div>
-      <div class="stat"><span>Bugün / toplam</span><b>${usd(a.cost?.today)}</b><span>${usd(a.cost?.total)} · ${a.cost?.sessions || 0} oturum</span></div>
+function renderDetails() {
+  if (!ui.det) return;
+  const a = agentByName(ui.det); if (!a) { closeDet(); return; }
+  if (document.activeElement?.closest?.('#details')) return;
+  const role = ROLE[a.role] || ['Ajan', '⛏'];
+  $('#detTitle').textContent = `${role[1]} ${a.name} · ${role[0]}`;
+  const c = a.context || {};
+  $('#detBody').innerHTML = `
+    <div class="kv">Durum <b>${esc(STATE[a.state] || a.state)}</b> · ${ago(a.updatedAt)}</div>
+    <div class="kv" style="font-family:var(--mono)">${esc(a.activity || '—')}</div>
+    ${a.lastMessage && a.state === 'waiting' ? `<div class="kv" style="color:#ffcfc9">${esc(a.lastMessage)}</div>` : ''}
+    <div class="grid3">
+      <div class="kv">Bağlam<div class="big">${c.usedPct == null ? '–' : Math.round(c.usedPct) + '%'}</div>${bar(c.usedPct, 'ctx')}<span style="font-size:11px">${c.usedTokens ? Math.round(c.usedTokens / 1000) + 'k / ' + Math.round((c.size || 0) / 1000) + 'k' : ''}</span></div>
+      <div class="kv">Bu oturum<div class="big">${usd(a.cost?.session)}</div><span style="font-size:11px">${a.cost?.linesAdded != null ? `+${a.cost.linesAdded} / −${a.cost.linesRemoved ?? 0} satır` : ''}</span></div>
+      <div class="kv">Bugün / toplam<div class="big">${usd(a.cost?.today)}</div><span style="font-size:11px">${usd(a.cost?.total)} · ${a.cost?.sessions || 0} oturum</span></div>
     </div>
-    <div class="kv">Model <select data-act="model" ${a.canSend ? '' : 'disabled'} title="Çalışan ajanın modelini değiştirir (/model)">${modelOptions(a.model)}</select> · Branch <b>${esc(a.branch || '–')}</b></div>
+    <div class="kv">Model <select data-act="model" ${a.canSend ? '' : 'disabled'}>${modelOptions(a.model)}</select></div>
+    <div class="kv">Branch <b>${esc(a.branch || '–')}</b></div>
+    <div class="kv">Klasör <b style="font-family:var(--mono);font-size:12px">${esc(a.cwd || '–')}</b></div>
     ${a.lastPrompt ? `<div class="kv">Son prompt (${ago(a.lastPromptAt)}): <b>${esc(a.lastPrompt)}</b></div>` : ''}
-    <textarea data-draft="${esc(a.name)}" placeholder="${a.canSend ? 'Prompt yaz, ⌘/Ctrl + Enter ile gönder' : 'Bu ajan bir tmux panelinde çalışmıyor'}" ${a.canSend ? '' : 'disabled'}>${esc(ui.drafts[a.name] || '')}</textarea>
-    <div class="row">
-      <button class="primary" data-act="send" ${a.canSend ? '' : 'disabled'}>Gönder</button>
-      ${waiting ? `<button data-act="key" data-key="enter" title="İzin sorusunda seçili seçeneği onaylar">Onayla (Enter)</button>` : ''}
-      <button data-act="key" data-key="escape" ${a.canSend ? '' : 'disabled'} title="Çalışan turu durdurur ya da izin sorusunu reddeder">Durdur (Esc)</button>
-      <button data-act="pane" ${a.canSend ? '' : 'disabled'}>${ui.openPanes.has(a.name) ? 'Ekranı gizle' : 'Ekranı göster'}</button>
-      ${!a.canSend ? `<button data-act="forget" title="Kayıtlarını siler">Listeden kaldır</button>` : ''}
-      <span class="err"></span>
-    </div>
-    ${ui.openPanes.has(a.name) ? `<pre class="pane">…</pre>` : ''}
-    <details data-key="ev:${esc(a.name)}" ${ui.openEvents.has(a.name) ? 'open' : ''}><summary>Son olaylar (${a.events.length})</summary>
-      <ul class="events">${a.events.map((e) => `<li><time>${clock(e.at)}</time>${esc(e.text)}</li>`).join('')}</ul></details>
-  </section>`;
+    <div class="row"><button class="btn green" data-act="term-open" data-agent="${esc(a.name)}">Terminali aç</button>${!a.canSend ? `<button class="btn" data-act="forget" data-agent="${esc(a.name)}">Listeden kaldır</button>` : ''}<span class="err"></span></div>
+    <b>Son olaylar</b>
+    <ul class="events">${a.events.map((e) => `<li><time>${clock(e.at)}</time>${esc(e.text)}</li>`).join('') || '<li>—</li>'}</ul>`;
 }
+function openDet(name) { ui.det = name; $('#details').classList.remove('hidden'); renderDetails(); }
+function closeDet() { ui.det = null; $('#details').classList.add('hidden'); }
 
-// ---------- board ----------
-function statusOptions(statuses, cur) {
-  return Object.entries(statuses).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
-}
-
-function taskHtml(t, s) {
-  const open = ui.openTasks.has(t.id);
-  const agents = s.agents.map((a) => a.name);
+// ---- quest log ----
+function statusOptions(cur) { return Object.entries(S.statuses).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(v)}</option>`).join(''); }
+function taskHtml(t) {
+  const open = ui.openTasks.has(t.id), names = (S.agents || []).map((a) => a.name);
   const meta = [t.assignee && `@${t.assignee}`, t.branch, t.test && `test: ${t.test}`, t.deps?.length && `bağımlı: ${t.deps.join(', ')}`].filter(Boolean).join(' · ');
   return `<details class="task" data-task="${esc(t.id)}" ${open ? 'open' : ''}>
-    <summary><span class="id">${esc(t.id)}</span><span>${esc(t.title)}</span><span class="pill st-${esc(t.status)}">${esc(s.statuses[t.status] || t.status)}</span>
-      ${meta ? `<span class="meta">${esc(meta)}</span>` : ''}</summary>
-    ${open ? `<div class="task-body">
+    <summary><span class="id">${esc(t.id)}</span><span>${esc(t.title)}</span><span class="pill st-${esc(t.status)}">${esc(S.statuses[t.status] || t.status)}</span>${meta ? `<span class="meta">${esc(meta)}</span>` : ''}</summary>
+    ${open ? `<div class="tbody">
       ${t.desc ? `<div class="desc">${esc(t.desc)}</div>` : '<div class="muted">Açıklama yok.</div>'}
       <div class="fields">
-        <label>Durum<select data-field="status">${statusOptions(s.statuses, t.status)}</select></label>
-        <label>Atanan<select data-field="assignee"><option value="">–</option>${[...new Set([...agents, t.assignee].filter(Boolean))].map((n) => `<option ${n === t.assignee ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
-        <label>Branch<input type="text" data-field="branch" value="${esc(t.branch || '')}" placeholder="–"></label>
-        <label>Bağımlı (T1,T2)<input type="text" data-field="deps" value="${esc((t.deps || []).join(','))}" placeholder="–"></label>
+        <label>Durum<select data-field="status">${statusOptions(t.status)}</select></label>
+        <label>Atanan<select data-field="assignee"><option value="">–</option>${[...new Set([...names, t.assignee].filter(Boolean))].map((n) => `<option ${n === t.assignee ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+        <label>Branch<input type="text" data-field="branch" value="${esc(t.branch || '')}"></label>
+        <label>Bağımlı (T1,T2)<input type="text" data-field="deps" value="${esc((t.deps || []).join(','))}"></label>
       </div>
       <ul class="notes">${(t.notes || []).slice().reverse().map((n) => `<li><span class="muted">${stamp(n.at)} ${esc(n.by || '')}</span> ${esc(n.text)}</li>`).join('')}</ul>
-      <div class="row"><input type="text" data-note placeholder="Not ekle, Enter"><button class="small" data-act="rm-task">Görevi sil</button><span class="err"></span></div>
+      <div class="row"><input type="text" data-note placeholder="Not ekle, Enter" style="flex:1"><button class="qbtn" data-act="rm-task">Sil</button><span class="err"></span></div>
     </div>` : ''}
   </details>`;
 }
-
-function phaseHtml(p, s) {
-  const tasks = s.board.tasks.filter((t) => t.phase === p.id);
-  const done = tasks.filter((t) => ['passed', 'merged'].includes(t.status)).length;
-  const pct = tasks.length ? (done / tasks.length) * 100 : 0;
-  const formKey = `task:${p.id}`;
+function phaseHtml(p) {
+  const tasks = S.board.tasks.filter((t) => t.phase === p.id), done = tasks.filter((t) => ['passed', 'merged'].includes(t.status)).length;
+  const k = `task:${p.id}`;
   return `<details class="phase" data-phase="${esc(p.id)}" ${ui.closedPhases.has(p.id) ? '' : 'open'}>
-    <summary><b>${esc(p.id)}</b><span>${esc(p.title)}</span>${meter(pct, 'done')}<span class="muted count">${done} / ${tasks.length}</span></summary>
-    <div class="phase-body">
+    <summary>${esc(p.id)} ${esc(p.title)}<div class="bar"><i style="width:${tasks.length ? (done / tasks.length) * 100 : 0}%"></i></div><span class="cnt">${done}/${tasks.length}</span></summary>
+    <div class="pbody">
       ${p.note ? `<div class="muted">${esc(p.note)}</div>` : ''}
-      ${tasks.map((t) => taskHtml(t, s)).join('') || '<div class="muted">Bu fazda görev yok.</div>'}
-      <div class="row"><button class="small" data-act="toggle-form" data-form="${formKey}">+ Görev</button>
-        ${tasks.length ? '' : `<button class="small" data-act="rm-phase">Fazı sil</button>`}<span class="err"></span></div>
-      <div class="addform ${ui.openForms.has(formKey) ? 'open' : ''}" data-form-body="${formKey}">
+      ${tasks.map(taskHtml).join('') || '<div class="muted">Bu fazda görev yok.</div>'}
+      <div class="row"><button class="qbtn" data-act="toggle-form" data-form="${k}">+ Görev</button>${tasks.length ? '' : '<button class="qbtn" data-act="rm-phase">Fazı sil</button>'}<span class="err"></span></div>
+      <div class="addform ${ui.openForms.has(k) ? 'open' : ''}" data-form-body="${k}">
         <input type="text" name="title" placeholder="Görev başlığı">
-        <textarea name="desc" placeholder="Açıklama: ne yapılacak, kabul ölçütü, ilgili dosyalar"></textarea>
-        <input type="text" name="deps" placeholder="Bağımlı olduğu görevler (ör. T1,T3), boş bırakılabilir">
-        <div class="row"><button class="primary small" data-act="add-task">Ekle</button><span class="err"></span></div>
+        <textarea name="desc" placeholder="Ne yapılacak, kabul ölçütü, ilgili dosyalar"></textarea>
+        <input type="text" name="deps" placeholder="Bağımlı görevler (T1,T3), boş olabilir">
+        <div class="row"><button class="qbtn primary" data-act="add-task">Ekle</button><span class="err"></span></div>
       </div>
-    </div>
-  </details>`;
+    </div></details>`;
 }
-
-function boardHtml(s) {
-  const b = s.board;
-  const planner = s.agents.find((a) => a.role === 'planner' || a.name === 'planner');
-  const counts = Object.keys(s.statuses).map((k) => [k, b.tasks.filter((t) => t.status === k).length]).filter(([, n]) => n);
-  return `<section>
-    <h2>Görevler <span class="muted">${counts.map(([k, n]) => `${esc(s.statuses[k])}: ${n}`).join(' · ')}</span></h2>
-    <div class="row" style="margin-bottom:10px">
-      <label class="switch"><input type="checkbox" data-act="auto" ${b.auto ? 'checked' : ''}> Planlayıcı otomatik dağıtsın</label>
-      <button class="primary small" data-act="dispatch" ${planner?.canSend ? '' : 'disabled'} title="Otomatik dağıtımı açar ve planlayıcıya başlamasını söyler">Dağıtımı başlat</button>
-      <button class="small" data-act="toggle-form" data-form="phase">+ Faz</button>
-      <span class="err"></span>
+function renderQuest() {
+  if (!ui.quest || !S) return;
+  if (typing('#quest')) return;
+  $('#qtitle').textContent = `Görev defteri · ${S.project}`;
+  document.querySelectorAll('#quest .tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab));
+  const q = $('#qbody'), b = S.board;
+  if (ui.tab === 'tests') {
+    q.innerHTML = S.tests.length ? `<table><tr><th>Ne zaman</th><th>Branch</th><th>Sonuç</th><th>Geçti</th></tr>${S.tests.map((t) => `<tr><td>${ago(t.startedAt)}</td><td>${esc(t.branch)}</td><td class="t-${esc(t.status)}">${esc({ passed: 'Geçti', failed: 'Kaldı', error: 'Hata', running: 'Çalışıyor' }[t.status] || t.status)}</td><td>${t.total == null ? '–' : `${t.passed ?? 0}/${t.total}`}</td></tr>`).join('')}</table>` : '<div class="muted">Henüz test koşusu yok.</div>';
+    return;
+  }
+  if (ui.tab === 'info') {
+    const i = S.info || {};
+    q.innerHTML = `<div class="kv">Klasör <b style="font-family:var(--mono);font-size:12px">${esc(i.repo || '?')}</b></div>
+      <div class="kv">GitHub ${i.github ? `<a href="${esc(i.github)}" target="_blank" rel="noopener">${esc(i.github.replace('https://', ''))}</a>` : '<b>yok</b>'}</div>
+      <div class="kv">Aşama <b>${i.stage === 'kickoff' ? 'Başlangıç (fikir konuşuluyor)' : 'Yapım'}</b></div>
+      <div class="kv">Test komutu <b style="font-family:var(--mono);font-size:12px">${esc(i.testCommand || '–')}</b></div>
+      <div class="kv">Ajanlar <b>${esc((i.agents || []).map((a) => a.name).join(', '))}</b></div>
+      <div class="row" style="margin-top:8px"><button class="qbtn primary" data-act="up">⛏ Ekibi başlat</button><span class="err"></span></div>
+      <div class="muted">Ayar dosyasındaki ajanlardan çalışmayanları başlatır.</div>`;
+    return;
+  }
+  const planner = (S.agents || []).find((a) => a.role === 'planner');
+  const counts = Object.keys(S.statuses).map((k) => [k, b.tasks.filter((t) => t.status === k).length]).filter(([, n]) => n);
+  q.innerHTML = `
+    <div class="muted" style="margin-bottom:6px">${counts.map(([k, n]) => `${esc(S.statuses[k])}: ${n}`).join(' · ') || 'Henüz görev yok.'}</div>
+    <div class="row" style="margin-bottom:8px">
+      <label style="display:flex;align-items:center;gap:5px"><input type="checkbox" data-act="auto" ${b.auto ? 'checked' : ''}> Ustabaşı otomatik dağıtsın</label>
+      <button class="qbtn primary" data-act="dispatch" ${planner?.canSend ? '' : 'disabled'}>Dağıtımı başlat</button>
+      <button class="qbtn" data-act="toggle-form" data-form="phase">+ Faz</button><span class="err"></span>
     </div>
-    <div class="addform ${ui.openForms.has('phase') ? 'open' : ''}" data-form-body="phase" style="margin-bottom:10px">
-      <input type="text" name="title" placeholder="Faz adı (ör. Faz 5: Pazar panosu)">
-      <input type="text" name="note" placeholder="Kısa not, boş bırakılabilir">
-      <div class="row"><button class="primary small" data-act="add-phase">Fazı ekle</button><span class="err"></span></div>
+    <div class="addform ${ui.openForms.has('phase') ? 'open' : ''}" data-form-body="phase">
+      <input type="text" name="title" placeholder="Faz adı"><input type="text" name="note" placeholder="Kısa not, boş olabilir">
+      <div class="row"><button class="qbtn primary" data-act="add-phase">Fazı ekle</button><span class="err"></span></div>
     </div>
-    ${b.phases.map((p) => phaseHtml(p, s)).join('') || '<div class="empty">Henüz faz yok. "+ Faz" ile başla ya da planlayıcıya işi anlat, o bölsün.</div>'}
-  </section>`;
+    ${b.phases.map(phaseHtml).join('') || '<div class="muted">Faz yok. "+ Faz" ile başla ya da ustabaşına işi anlat, o bölsün.</div>'}`;
 }
-
-function testsHtml(tests) {
-  if (!tests.length) return '';
-  return `<section><h2>Testler <span class="muted">son ${tests.length} koşu</span></h2><div class="card">
-    <div class="table-wrap"><table><tr><th>Ne zaman</th><th>Branch</th><th>Tür</th><th>Sonuç</th><th>Geçti / toplam</th><th>Süre</th></tr>
-    ${tests.map((t) => `<tr><td>${ago(t.startedAt)}</td><td>${esc(t.branch)} <span class="muted">${esc((t.commit || '').slice(0, 7))}</span></td><td>${esc(t.kind || '')}</td>
-      <td class="t-${esc(t.status)}">${esc({ passed: 'Geçti', failed: 'Kaldı', error: 'Hata', running: 'Çalışıyor' }[t.status] || t.status)}</td>
-      <td>${t.total == null ? '–' : `${t.passed ?? 0} / ${t.total}${t.failed ? ` (${t.failed} kaldı)` : ''}`}</td>
-      <td>${t.seconds != null ? t.seconds + ' sn' : ''}</td></tr>`).join('')}
-    </table></div></div></section>`;
-}
-
-// ---------- render loop ----------
-function typing() {
+function typing(scope) {
   const el = document.activeElement;
   if (document.querySelector('[data-sure]')) return true;
-  return el && (['TEXTAREA', 'SELECT'].includes(el.tagName) || (el.tagName === 'INPUT' && el.type === 'text'));
+  if (!el || (scope && !el.closest(scope))) return false;
+  return ['TEXTAREA', 'SELECT'].includes(el.tagName) || (el.tagName === 'INPUT' && el.type === 'text');
 }
 
-let busy = false;
-async function refresh(force) {
-  if (busy || (!force && typing())) return;
-  busy = true;
+// =====================================================================
+// refresh loop
+// =====================================================================
+let busy = false, sig = '';
+async function refresh() {
+  if (busy) return; busy = true;
   try {
-    const o = await api('/api/overview');
-    if (!o.projects.find((p) => p.name === ui.project)) ui.project = o.projects[0]?.name || null;
-    $('#projects').innerHTML = o.projects.map((p) => `<button data-project="${esc(p.name)}" class="${p.name === ui.project ? 'on' : ''}">${esc(p.name)}${p.waiting ? `<span class="dot">${p.waiting}</span>` : ''}</button>`).join('');
-    $('#today').textContent = usd(o.today);
-    $('#limits').innerHTML = limitsHtml(o.rateLimits);
-    const waitingAll = o.projects.reduce((n, p) => n + p.waiting, 0);
-    document.title = waitingAll ? `(${waitingAll}) agent-miner` : 'agent-miner';
-    if (!ui.project) {
-      $('#active').textContent = '0 / 0';
-      $('#main').innerHTML = '<div class="empty">Henüz proje yok. Proje klasöründe <code>agent-miner init</code>, sonra <code>agent-miner up</code>.</div>';
-      return;
-    }
-    const s = (last = await api('/api/state?project=' + encodeURIComponent(ui.project)));
-    $('#active').textContent = `${s.agents.filter((a) => a.state === 'working').length} / ${s.agents.filter((a) => a.state === 'waiting').length}`;
-    $('#updated').textContent = 'güncellendi ' + clock(o.now);
-    const info = s.info || {};
-    const kickoff = info.stage === 'kickoff';
-    $('#main').innerHTML = `<section class="projinfo">
-        <span>Klasör <code>${esc(info.repo || '?')}</code></span>
-        ${info.github ? `<a href="${esc(info.github)}" target="_blank" rel="noopener">${esc(info.github.replace('https://', ''))}</a>` : '<span>GitHub remote yok</span>'}
-        ${info.testCommand ? `<span>Test <code>${esc(info.testCommand)}</code></span>` : ''}
-        <button class="small" data-act="up" title="Ayar dosyasındaki ajanlardan çalışmayanları başlatır">Ajanları başlat</button><span class="err"></span>
-      </section>
-      ${kickoff ? `<div class="kickoff"><b>Başlangıç aşaması.</b> Planlayıcıya fikrini yaz ve onunla tartış. Anlaşınca <code>CLAUDE.md</code>, dokümanlar, ekip ve görevleri o kuracak, sonra developer ve tester burada belirecek.</div>` : ''}
-      <section><h2>Ajanlar</h2>${s.agents.length
-      ? `<div class="agents">${s.agents.map((a) => agentCard(a, s.board.tasks)).join('')}</div>`
-      : `<div class="empty">Bu projede çalışan ajan yok. Proje klasöründe <code>agent-miner up</code>.</div>`}</section>`
-      + boardHtml(s) + testsHtml(s.tests);
-    for (const name of ui.openPanes) loadPane(name);
-  } catch (e) {
-    $('#updated').textContent = 'bağlantı yok: ' + e.message;
-  } finally {
-    busy = false;
-  }
+    O = await api('/api/overview');
+    if (!O.projects.find((p) => p.name === ui.project)) ui.project = O.projects[0]?.name || null;
+    S = ui.project ? await api('/api/state?project=' + encodeURIComponent(ui.project)) : null;
+    const s2 = [ui.project, (S?.agents || []).map((a) => a.name + a.role).join(','), window.innerWidth, window.innerHeight].join('|');
+    if (s2 !== sig) { sig = s2; layout(); }
+    else placeStations();
+    renderHud(); renderPlates(); renderDetails(); renderQuest();
+  } catch (e) { toast('Bağlantı yok: ' + e.message); }
+  finally { busy = false; }
 }
 
-async function loadPane(name) {
-  const pre = $(`[data-agent="${CSS.escape(name)}"] pre.pane`);
-  if (!pre) return;
-  try { pre.textContent = (await api(`/api/pane?project=${encodeURIComponent(ui.project)}&agent=${encodeURIComponent(name)}`)).text || '(boş)'; pre.scrollTop = pre.scrollHeight; }
-  catch (e) { pre.textContent = e.message; }
-}
-
-const errOf = (el) => el.closest('.row')?.querySelector('.err') || el.closest('[data-form-body], .card, details, section')?.querySelector('.err');
 async function act(el, fn) {
-  const err = errOf(el); if (err) err.textContent = '';
-  try { await fn(); el.blur?.(); await refresh(true); }
-  catch (e) { if (err) err.textContent = e.message; }
+  const err = el.closest('.row')?.querySelector('.err') || el.closest('[data-form-body], .body, details, .qbody')?.querySelector('.err');
+  if (err) err.textContent = '';
+  try { await fn(); await refresh(); } catch (e) { if (err) err.textContent = e.message; else toast(e.message); }
 }
 const board = (body) => api('/api/board', body);
-
-async function send(cardEl) {
-  const name = cardEl.dataset.agent; const box = $('textarea', cardEl);
-  const text = box.value.trim(); if (!text) return;
-  await act(box, async () => { await api('/api/send', { agent: name, text }); box.value = ''; delete ui.drafts[name]; });
+function confirmTwice(btn) {
+  if (btn.dataset.sure) return true;
+  btn.dataset.sure = '1'; const old = btn.textContent; btn.textContent = 'Emin misin?';
+  setTimeout(() => { delete btn.dataset.sure; btn.textContent = old; }, 3000); return false;
 }
 
-document.addEventListener('input', (e) => { if (e.target.dataset.draft) ui.drafts[e.target.dataset.draft] = e.target.value; });
-document.addEventListener('keydown', (e) => {
-  const t = e.target;
-  if (t.tagName === 'TEXTAREA' && t.dataset.draft && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(t.closest('.card')); }
-  if (t.matches?.('input[data-note]') && e.key === 'Enter' && t.value.trim()) {
-    const id = t.closest('[data-task]').dataset.task; const text = t.value.trim();
-    act(t, () => board({ op: 'note', id, text }));
-  }
-  if (t.matches?.('input[data-field]') && e.key === 'Enter') t.blur();
-  if (e.key === 'Escape' && typing()) t.blur();
-});
-document.addEventListener('toggle', (e) => {
-  const d = e.target; if (d.tagName !== 'DETAILS') return;
-  if (d.dataset.task) { d.open ? ui.openTasks.add(d.dataset.task) : ui.openTasks.delete(d.dataset.task); if (d.open && !d.querySelector('.task-body')) refresh(true); }
-  else if (d.dataset.phase) d.open ? ui.closedPhases.delete(d.dataset.phase) : ui.closedPhases.add(d.dataset.phase);
-  else if (d.dataset.key?.startsWith('ev:')) { const n = d.dataset.key.slice(3); d.open ? ui.openEvents.add(n) : ui.openEvents.delete(n); }
-}, true);
-document.addEventListener('change', (e) => {
-  const t = e.target;
-  if (t.matches('select[data-act=model]') && t.value) {
-    const name = t.closest('.card').dataset.agent;
-    return act(t, () => api('/api/model', { agent: name, model: t.value }));
-  }
-  if (t.matches('[data-field]')) {
-    const id = t.closest('[data-task]').dataset.task;
-    return act(t, () => board({ op: 'set', id, changes: { [t.dataset.field]: t.value.trim() } }));
-  }
-  if (t.matches('input[data-act=auto]')) return act(t, () => board({ op: 'auto', on: t.checked }));
-});
 document.addEventListener('click', (e) => {
-  const p = e.target.closest('button[data-project]');
-  if (p) { ui.project = p.dataset.project; try { localStorage.setItem('am.project', ui.project); } catch {} ui.openPanes.clear(); return refresh(true); }
-  const btn = e.target.closest('button[data-act]'); if (!btn) return;
+  const proj = e.target.closest('[data-project]');
+  if (proj) { ui.project = proj.dataset.project; store('am.project', ui.project); closeDet(); ui.term = null; $('#term').classList.add('hidden'); return refresh(); }
+  const hit = e.target.closest('.hit');
+  if (hit) return openTerm(hit.dataset.agent);
+  const btn = e.target.closest('[data-act]');
+  const plate = e.target.closest('.plate');
+  if (plate && (!btn || btn.dataset.act !== 'details')) return openTerm(plate.dataset.agent);
+  if (!btn) return;
   const a = btn.dataset.act;
-  const card = btn.closest('.card'); const name = card?.dataset.agent;
-  if (a === 'send') return send(card);
-  if (a === 'key') return act(btn, () => api('/api/key', { agent: name, key: btn.dataset.key }));
-  if (a === 'pane') { ui.openPanes.has(name) ? ui.openPanes.delete(name) : ui.openPanes.add(name); return refresh(true); }
-  if (a === 'forget') return act(btn, () => api('/api/forget', { agent: name }));
-  if (a === 'dispatch') return act(btn, () => api('/api/dispatch', {}));
-  if (a === 'up') return act(btn, () => api('/api/up', {}));
+  if (a === 'details') return openDet(plate.dataset.agent);
+  if (a === 'close-det') return closeDet();
+  if (a === 'term-open') { closeDet(); return openTerm(btn.dataset.agent); }
+  if (a === 'close-term') { ui.term = null; return $('#term').classList.add('hidden'); }
+  if (a === 'term-send') return termSend();
+  if (a === 'term-key') return api('/api/key', { agent: ui.term, key: btn.dataset.key }).then(() => setTimeout(loadTerm, 300)).catch((x) => ($('#termErr').textContent = x.message));
+  if (a === 'forget') return act(btn, async () => { await api('/api/forget', { agent: btn.dataset.agent }); closeDet(); });
+  if (a === 'quest') { ui.quest = !ui.quest; $('#quest').classList.toggle('open', ui.quest); return renderQuest(); }
+  if (a === 'sound') { ui.sound = !ui.sound; store('am.sound', ui.sound ? '1' : '0'); if (ui.sound) ding(); return renderHud(); }
+  if (a === 'open-proj') { $('#projwin').classList.remove('hidden'); return $('#newName').focus(); }
+  if (a === 'close-proj') return $('#projwin').classList.add('hidden');
+  if (a === 'up') return act(btn, async () => { const r = await api('/api/up', {}); toast('Ekip başlatılıyor…'); return r; });
+  if (a === 'dispatch') return act(btn, async () => { await api('/api/dispatch', {}); toast('Ustabaşı görevleri dağıtıyor.'); });
   if (a === 'new-project' || a === 'add-project') {
-    const f = btn.closest('[data-form-body]'); const out = f.querySelector('pre.out');
-    const v = (n) => f.querySelector(`[name=${n}]`).value.trim();
-    const isNew = a === 'new-project';
-    if (!v(isNew ? 'name' : 'dir')) return;
-    btn.disabled = true; out.hidden = false; out.textContent = isNew ? 'Proje açılıyor…' : 'Ekleniyor…';
+    const isNew = a === 'new-project', val = (isNew ? $('#newName') : $('#addDir')).value.trim(); if (!val) return;
+    const out = $('#projOut'); out.classList.remove('hidden'); out.textContent = isNew ? 'Maden açılıyor…' : 'Ekleniyor…'; btn.disabled = true;
     return act(btn, async () => {
       try {
-        const r = await api(isNew ? '/api/projects/new' : '/api/projects/add', isNew ? { name: v('name') } : { dir: v('dir') });
+        const r = await api(isNew ? '/api/projects/new' : '/api/projects/add', isNew ? { name: val } : { dir: val });
         out.textContent = r.output || 'Tamam';
-        if (r.project) { ui.project = r.project; try { localStorage.setItem('am.project', ui.project); } catch {} }
-        f.querySelectorAll('input').forEach((i) => (i.value = ''));
+        if (r.project) { ui.project = r.project; store('am.project', ui.project); }
+        $('#newName').value = ''; $('#addDir').value = '';
+        setTimeout(() => $('#projwin').classList.add('hidden'), 1500);
       } finally { btn.disabled = false; }
     });
   }
@@ -423,29 +836,53 @@ document.addEventListener('click', (e) => {
     const f = document.querySelector(`[data-form-body="${CSS.escape(k)}"]`); f.classList.toggle('open'); f.querySelector('input')?.focus(); return;
   }
   if (a === 'add-phase' || a === 'add-task') {
-    const f = btn.closest('[data-form-body]');
-    const v = (n) => f.querySelector(`[name=${n}]`)?.value.trim() || '';
+    const f = btn.closest('[data-form-body]'), v = (n) => f.querySelector(`[name=${n}]`)?.value.trim() || '';
     if (!v('title')) return;
-    const body = a === 'add-phase'
-      ? { op: 'phase', title: v('title'), note: v('note') }
+    const body = a === 'add-phase' ? { op: 'phase', title: v('title'), note: v('note') }
       : { op: 'task', phase: btn.closest('[data-phase]').dataset.phase, title: v('title'), desc: v('desc'), deps: v('deps') ? v('deps').split(',').map((x) => x.trim()).filter(Boolean) : [] };
-    return act(btn, async () => { await board(body); f.querySelectorAll('input, textarea').forEach((i) => (i.value = '')); ui.openForms.delete(f.dataset.formBody); });
+    return act(btn, async () => { await board(body); ui.openForms.delete(f.dataset.formBody); document.activeElement?.blur(); });
   }
-  if (a === 'rm-task') { const id = btn.closest('[data-task]').dataset.task; if (confirmTwice(btn)) return act(btn, () => board({ op: 'rm', id })); }
-  if (a === 'rm-phase') { const id = btn.closest('[data-phase]').dataset.phase; if (confirmTwice(btn)) return act(btn, () => board({ op: 'rm', id })); }
+  if (a === 'rm-task') { const id = btn.closest('[data-task]').dataset.task; if (confirmTwice(btn)) act(btn, () => board({ op: 'rm', id })); return; }
+  if (a === 'rm-phase') { const id = btn.closest('[data-phase]').dataset.phase; if (confirmTwice(btn)) act(btn, () => board({ op: 'rm', id })); }
 });
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.matches('select[data-act=model]') && t.value) return act(t, async () => { await api('/api/model', { agent: ui.det, model: t.value }); toast(`/model ${t.value} gönderildi`); t.blur(); });
+  if (t.matches('[data-field]')) { const id = t.closest('[data-task]').dataset.task; return act(t, async () => { await board({ op: 'set', id, changes: { [t.dataset.field]: t.value.trim() } }); t.blur(); }); }
+  if (t.matches('input[data-act=auto]')) return act(t, () => board({ op: 'auto', on: t.checked }));
+});
+document.addEventListener('keydown', (e) => {
+  const t = e.target;
+  if (t.id === 'termIn' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); termSend(); }
+  if (t.matches?.('input[data-note]') && e.key === 'Enter' && t.value.trim()) { const id = t.closest('[data-task]').dataset.task, text = t.value.trim(); act(t, async () => { await board({ op: 'note', id, text }); t.blur(); }); }
+  if (t.matches?.('input[data-field]') && e.key === 'Enter') t.blur();
+  if (t.id === 'newName' && e.key === 'Enter') $('[data-act=new-project]').click();
+  if (t.id === 'addDir' && e.key === 'Enter') $('[data-act=add-project]').click();
+  if (e.key === 'Escape') {
+    if (typing()) return t.blur();
+    if (!$('#projwin').classList.contains('hidden')) return $('#projwin').classList.add('hidden');
+    if (ui.term) { ui.term = null; return $('#term').classList.add('hidden'); }
+    if (ui.det) return closeDet();
+    if (ui.quest) { ui.quest = false; $('#quest').classList.remove('open'); }
+  }
+});
+document.addEventListener('toggle', (e) => {
+  const d = e.target; if (d.tagName !== 'DETAILS') return;
+  if (d.dataset.task) { d.open ? ui.openTasks.add(d.dataset.task) : ui.openTasks.delete(d.dataset.task); if (d.open && !d.querySelector('.tbody')) renderQuest(); }
+  else if (d.dataset.phase) d.open ? ui.closedPhases.delete(d.dataset.phase) : ui.closedPhases.add(d.dataset.phase);
+}, true);
+document.querySelectorAll('#quest .tabs button').forEach((b) => b.addEventListener('click', () => { ui.tab = b.dataset.tab; renderQuest(); }));
+// click outside a window closes it
+['#term', '#projwin'].forEach((id) => $(id).addEventListener('mousedown', (e) => { if (e.target === $(id)) $(id).classList.add('hidden'); }));
+window.addEventListener('resize', () => { sig = ''; refresh(); });
 
-// Deleting asks for a second tap instead of a browser dialog.
-function confirmTwice(btn) {
-  if (btn.dataset.sure) return true;
-  btn.dataset.sure = '1'; const old = btn.textContent; btn.textContent = 'Emin misin? Tekrar bas';
-  setTimeout(() => { delete btn.dataset.sure; btn.textContent = old; }, 3000);
-  return false;
-}
+// HUD logo: a tiny pickaxe
+(() => { const c = $('#logoPick').getContext('2d'); drawPick(c, 3, 13, -0.85, (x) => x); })();
 
-refresh(true);
+refresh();
 setInterval(refresh, 2000);
-setInterval(() => { if (!typing()) for (const n of ui.openPanes) loadPane(n); }, 1000);
+setInterval(loadTerm, 1000);
+requestAnimationFrame(frame);
 </script>
 </body>
 </html>
