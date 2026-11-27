@@ -10,13 +10,14 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { homedir } from 'node:os';
 import { readFile, rm } from 'node:fs/promises';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { agentPane, collectAgents, collectTests } from '../lib/agents.mjs';
 import * as B from '../lib/board.mjs';
 import { HOME, listProjects, projectDir, readJson, safeName, slug } from '../lib/state.mjs';
 import { capture, livePanes, sendKey, sendText } from '../lib/tmux.mjs';
+import { openTerminal } from '../lib/tty.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const CLI = fileURLToPath(new URL('../bin/agent-miner', import.meta.url));
@@ -61,43 +62,13 @@ const MODELS = ['haiku', 'sonnet', 'opus', 'default'];
 
 const DISPATCH_PROMPT = `Otomatik dağıtım açıldı. \`agent-miner board\` ve \`agent-miner agents\` ile durumu oku, boşta olan ajanlara sıradaki görevleri ver ve akışı yürüt (kuralların ajan tanımında).`;
 
-// Slash commands the agents can run besides Claude Code's own: custom commands and skills
-// from the project's and the user's .claude folders. Shown as suggestions in the prompt box.
-function frontDesc(file) {
-  const m = readText(file).match(/^---\n([\s\S]*?)\n---/);
-  const d = m && m[1].match(/^description:\s*(.+)$/m);
-  return d ? d[1].replace(/^["']|["']$/g, '').slice(0, 120) : '';
-}
-function customCommands(repo) {
-  const out = new Map();
-  for (const base of [repo && join(repo, '.claude'), join(homedir(), '.claude')].filter(Boolean)) {
-    const walk = (dir, prefix) => {
-      if (!existsSync(dir)) return;
-      for (const f of readdirSync(dir)) {
-        const full = join(dir, f);
-        if (statSync(full).isDirectory()) walk(full, prefix + f + ':');
-        else if (f.endsWith('.md')) { const name = prefix + f.slice(0, -3); if (!out.has(name)) out.set(name, frontDesc(full)); }
-      }
-    };
-    try { walk(join(base, 'commands'), ''); } catch {}
-    try {
-      const sk = join(base, 'skills');
-      if (existsSync(sk)) for (const f of readdirSync(sk)) {
-        const file = join(sk, f, 'SKILL.md');
-        if (existsSync(file) && !out.has(f)) out.set(f, frontDesc(file));
-      }
-    } catch {}
-  }
-  return [...out].map(([name, desc]) => ({ name, desc })).sort((a, b) => a.name.localeCompare(b.name));
-}
-
 async function projectState(project) {
   const panes = await livePanes();
   const agents = await collectAgents(project, panes);
   const info = readJson(join(projectDir(project), 'project.json'));
   return {
     project,
-    info: info ? { ...info, github: await githubUrl(info.repo), commands: customCommands(info.repo) } : null,
+    info: info ? { ...info, github: await githubUrl(info.repo) } : null,
     agents,
     tests: await collectTests(project),
     board: B.loadBoard(project),
@@ -194,6 +165,11 @@ async function handle(req, res) {
       const body = await readFile(join(root, 'index.html'));
       return res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', ...cookie }).end(body);
     }
+    const vendor = url.pathname.match(/^\/vendor\/(xterm\.js|xterm\.css|xterm-addon-fit\.js)$/);
+    if (req.method === 'GET' && vendor) {
+      const type = vendor[1].endsWith('.css') ? 'text/css' : 'text/javascript';
+      return res.writeHead(200, { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'max-age=86400' }).end(await readFile(join(root, 'vendor', vendor[1])));
+    }
     if (req.method === 'GET' && url.pathname === '/api/overview') return json(res, 200, await overview());
     if (req.method === 'GET' && url.pathname === '/api/state') return json(res, 200, await projectState(projectOf(q('project'))));
     if (req.method === 'GET' && url.pathname === '/api/pane') {
@@ -255,8 +231,25 @@ async function handle(req, res) {
   }
 }
 
+// WebSocket /api/tty?project=&agent=&cols=&rows=: a live, interactive terminal on the agent.
+async function upgrade(req, socket) {
+  const url = new URL(req.url, 'http://x');
+  const fail = (code) => { socket.end(`HTTP/1.1 ${code} No\r\n\r\n`); };
+  if (url.pathname !== '/api/tty' || !authorized(req, url)) return fail(403);
+  // Browsers do not apply CORS to WebSockets: only our own page may connect.
+  const origin = req.headers.origin;
+  if (origin && new URL(origin).host !== req.headers.host) return fail(403);
+  try {
+    const pane = await paneOf(projectOf(url.searchParams.get('project')), url.searchParams.get('agent'));
+    const target = (await livePanes()).get(pane)?.target;
+    if (!target) return fail(404);
+    openTerminal(req, socket, target, Number(url.searchParams.get('cols')), Number(url.searchParams.get('rows')));
+  } catch { fail(404); }
+}
+
 for (const h of hosts) {
   const server = createServer(handle);
+  server.on('upgrade', upgrade);
   server.on('error', (e) => { console.error(`${h}:${port} açılamadı: ${e.message}`); process.exit(1); });
   server.listen(port, h, () => console.log(`agent-miner dashboard: http://${h}:${port}${isLoopback(h) ? '' : '/?token=…'}`));
 }
