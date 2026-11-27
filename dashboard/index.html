@@ -592,10 +592,13 @@ function renderPlates() {
   // planner kickoff hint
   const ko = $('#kickoff');
   const planner = stations.find((s) => s.a.role === 'planner');
-  if (S?.info?.stage === 'kickoff' && planner) {
+  const stage = S?.info?.stage;
+  if ((stage === 'kickoff' || stage === 'onboard') && planner) {
     ko.classList.remove('hidden');
     ko.style.left = Math.max(8, (planner.x + 40) * SCALE) + 'px'; ko.style.top = (34) * SCALE + 'px';
-    ko.innerHTML = `<b>Yeni maden!</b> Ustabaşına fikrini anlat: <b>üstüne tıkla</b> ve yaz. Konuşup anlaşınca projeyi, ekibi ve görevleri o kuracak.`;
+    ko.innerHTML = stage === 'kickoff'
+      ? `<b>Yeni maden!</b> Ustabaşına fikrini anlat: <b>üstüne tıkla</b> ve yaz. Konuşup anlaşınca projeyi, ekibi ve görevleri o kuracak.`
+      : `<b>Maden keşfediliyor.</b> Ustabaşı projeyi inceleyecek: <b>üstüne tıkla</b>, "projeyi incele" yaz. Önerisini onaylayınca dokümanları, kuralları, ekibi ve görevleri o düzenleyecek.`;
   } else ko.classList.add('hidden');
   const empty = $('#empty');
   if (!O?.projects?.length) { empty.classList.remove('hidden'); empty.innerHTML = '<b>Henüz maden yok.</b><br>Üstteki <b>+ Maden</b> ile yeni bir proje aç ya da var olan bir klasörü ekle.'; }
@@ -736,7 +739,7 @@ function renderQuest() {
     const i = S.info || {};
     q.innerHTML = `<div class="kv">Klasör <b style="font-family:var(--mono);font-size:12px">${esc(i.repo || '?')}</b></div>
       <div class="kv">GitHub ${i.github ? `<a href="${esc(i.github)}" target="_blank" rel="noopener">${esc(i.github.replace('https://', ''))}</a>` : '<b>yok</b>'}</div>
-      <div class="kv">Aşama <b>${i.stage === 'kickoff' ? 'Başlangıç (fikir konuşuluyor)' : 'Yapım'}</b></div>
+      <div class="kv">Aşama <b>${i.stage === 'kickoff' ? 'Başlangıç (fikir konuşuluyor)' : i.stage === 'onboard' ? 'Keşif (ustabaşı projeyi inceliyor)' : 'Yapım'}</b></div>
       <div class="kv">Test komutu <b style="font-family:var(--mono);font-size:12px">${esc(i.testCommand || '–')}</b></div>
       <div class="kv">Ajanlar <b>${esc((i.agents || []).map((a) => a.name).join(', '))}</b></div>
       <div class="row" style="margin-top:8px"><button class="qbtn primary" data-act="up">⛏ Ekibi başlat</button><span class="err"></span></div>

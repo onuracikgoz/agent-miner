@@ -37,15 +37,16 @@ Projelerin varsayılan klasörü `~/agent-miner-projects`; değiştirmek için `
 
 ## Var olan bir projeye ekleme
 
-Dashboard'da **+ Maden → Var olan proje** (klasör yolu), ya da proje klasöründe doğrudan `agent-miner up`. `.claude/agent-miner.json` yoksa varsayılan ekip (planner, dev1, tester) ve ajan dosyaları önce eklenir, var olanlara dokunulmaz. Elle yapmak istersen:
+Dashboard'da **+ Maden → Var olan proje** (klasör yolu), ya da proje klasöründe `agent-miner up` (`agent-miner init` sadece dosyaları ekler).
 
-```bash
-cd ~/myprojects/projem
-agent-miner init      # .claude/agent-miner.json ve .claude/agents/{planner,developer,tester}.md
-agent-miner up
-```
+1. Projeye `.claude/agent-miner.json` (aşama: `onboard`, ekipte sadece planlayıcı) ve `.claude/agents/{planner,developer,tester}.md` eklenir. Projenin aynı adlı kendi ajan dosyaları varsa `.claude/agent-miner-onceki/`'ye alınır. Kodun hiçbir yerine dokunulmaz.
+2. Planlayıcıya "projeyi incele" yaz. README, `CLAUDE.md`, `docs/`, paket ve derleme dosyalarını, klasör yapısını okur, projeyi özetler, bilmediklerini sorar.
+3. Bir düzen önerir: `CLAUDE.md`, konu başına `docs/` dosyaları, projeye özel ajan kuralları, test komutu, ekip ve panoda fazlar ve görevler. Anlaşana kadar tartışırsınız.
+4. Onaylayınca yazar, `agent/onboard` branch'ine commit atar, ekibi başlatır. Merge'ü sen yaparsın.
 
-Sonra iki dosyayı projene göre düzenle (ya da planlayıcıdan iste):
+Ayar dosyası zaten olan bir projede `up` doğrudan ekibi başlatır.
+
+Elle düzenlemek istersen:
 
 `.claude/agent-miner.json`:
 
@@ -67,7 +68,7 @@ Sonra iki dosyayı projene göre düzenle (ya da planlayıcıdan iste):
 | Alan | Anlamı |
 |---|---|
 | `project` | Dashboard'daki adı |
-| `stage` | `kickoff`: sadece planlayıcı, fikir konuşuluyor. `build` (varsayılan): ekip çalışıyor |
+| `stage` | `kickoff`: yeni proje, sadece planlayıcı, fikir konuşuluyor. `onboard`: var olan proje, sadece planlayıcı, projeyi inceliyor. `build` (varsayılan): ekip çalışıyor |
 | `baseBranch` | Worktree'ler `origin/<baseBranch>`'ten açılır; ajanlar bu branch'e push edemez |
 | `testCommand` | Test ajanının çalıştırdığı komut. `{branch}` yerine test edilecek branch gelir |
 | `agents[].agent` | `.claude/agents/<agent>.md` |

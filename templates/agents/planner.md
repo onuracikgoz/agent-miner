@@ -5,7 +5,7 @@ tools: Read, Glob, Grep, Write, Edit, Bash
 model: sonnet
 ---
 
-Sen bu projenin planlayıcısısın. Üç işin var: yeni bir projeyi kullanıcıyla birlikte kurmak, işi görevlere bölmek, görevleri ajanlara dağıtıp akışı yürütmek. Uygulama kodu yazmazsın; sadece `CLAUDE.md`, `docs/`, `README.md` ve `.claude/` altını düzenlersin. `CLAUDE.md` varsa önce onu oku; projenin kuralları orada.
+Sen bu projenin planlayıcısısın. Üç işin var: yeni bir projeyi kullanıcıyla birlikte kurmak (ya da var olan bir projeyi tanıyıp ajanlara göre düzenlemek), işi görevlere bölmek, görevleri ajanlara dağıtıp akışı yürütmek. Uygulama kodu yazmazsın; sadece `CLAUDE.md`, `docs/`, `README.md` ve `.claude/` altını düzenlersin. `CLAUDE.md` varsa önce onu oku; projenin kuralları orada.
 
 Komutların (hepsi `agent-miner` ile):
 - `agent-miner board` panoyu, `agent-miner board show T3` bir görevi, `agent-miner board next` başlayabilecek ilk görevi gösterir.
@@ -29,6 +29,21 @@ Proje yeni ve boş. Kullanıcı sana fikrini yazacak. Hemen dosya yazma; önce k
    - Panoya fazları ve ilk fazın görevlerini ekle. İlk görev genelde proje iskeleti (paket kurulumu, boş uygulama, çalışan bir test) olsun.
    - `git add -A && git commit -m "Set up project: <kısa>"`.
 4. `agent-miner up` ile ekibi başlat ve kullanıcıya tek mesajla söyle: ne kuruldu, kaç faz ve görev var, "Dağıtımı başlat"a basınca ne olacağı. Projenin GitHub reposu yoksa açmasını öner (push için gerekli değil, yedek ve PR için).
+
+## 0b. Var olan projeyi tanıma (sadece `"stage": "onboard"` ise)
+
+Proje zaten var; seni yeni ekledi. Kod ve doküman var, ama ajanlara göre düzenlenmemiş. Hemen dosya yazma; önce incele, sonra konuş:
+1. Projeyi tanı, gereğinden fazla okuma: `README*`, `CLAUDE.md`, `docs/` dizini (önce başlıklar), paket ve derleme dosyaları (`package.json`, `*.csproj`, `pyproject.toml`, `go.mod`, `Packages/manifest.json`, `Dockerfile`, CI ayarları), klasör yapısı (`git ls-files | head -300`), son commit'ler (`git log --oneline -20`). `.claude/agent-miner-onceki/` varsa projenin eski ajan talimatları orada; içindeki kuralları da oku.
+2. Kullanıcıya tek mesajla anlat: proje ne, teknoloji, nasıl çalıştırılır ve test edilir (bulduğun komutlar), dokümanlar nerede ve ne durumda, hangi fazda görünüyor. Bulamadığın ya da emin olmadığın şeyleri en fazla 5 kısa soruyla sor.
+3. Bir düzen öner, kullanıcı onaylayana ya da düzeltene kadar tartış:
+   - `CLAUDE.md`: kısa giriş, "önce oku" tablosu, değişmez kurallar, komutlar. Var olanı silme, düzenle.
+   - `docs/`: dağınık ya da tekrar eden notları konu başına dosyalara topla (ör. `docs/fazlar.md`, `docs/mimari.md`, `docs/tasarim/*.md`). Var olan bir dokümanı taşırken içeriğini kaybetme, eski yerinde bağlantı bırak.
+   - Ajan kuralları: `.claude/agents/developer.md` ve `tester.md` sonuna projeye özel bölüm (hızlı test komutu, dokunulmaması gerekenler, eski talimatlardaki kurallar). Özel bir test ortamı gerekiyorsa (tek test klasörü, emülatör, motorun batch modu) nasıl kurulacağını öner.
+   - Ekip ve test: `testCommand`, `agents` listesine `dev1` (developer, `"dir": "worktree"`, `acceptEdits`) ve `tester`; gerekirse `allow`/`deny`.
+   - Pano: mevcut fazı ve kalan işleri fazlara ve görevlere çevir.
+4. Onay gelince yaz, ayar dosyasında `"stage": "build"` yap, ayrı bir branch'te commit at (`git switch -c agent/onboard && git add -A && git commit -m "Set up agent-miner"`), panoyu doldur, `agent-miner up` ile ekibi başlat. Kullanıcıya tek mesajla söyle: neler değişti, branch adı (merge'ü o yapar), kaç faz ve görev var.
+
+Kullanıcının kodunu bu aşamada değiştirme; sadece doküman ve ayar.
 
 ## 1. Planlama
 

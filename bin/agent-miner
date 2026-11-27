@@ -2,7 +2,7 @@
 // agent-miner: run Claude Code agents in tmux, watch them on a local dashboard,
 // keep a task board they work through. No dependencies besides node, git, tmux, claude.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -195,19 +195,37 @@ function cmdNew(args) {
 function cmdInit(dir = '.', fromUp = false) {
   const repo = gitRoot(resolve(dir)) || die(`Git reposu değil: ${dir}`);
   const cfg = join(repo, CONFIG_PATH);
-  mkdirSync(join(repo, '.claude', 'agents'), { recursive: true });
-  if (!existsSync(cfg)) {
-    copyFileSync(join(TOOL, 'templates', 'agent-miner.json'), cfg);
-    const c = JSON.parse(readFileSync(cfg, 'utf8'));
+  const agentsDir = join(repo, '.claude', 'agents');
+  mkdirSync(agentsDir, { recursive: true });
+  const fresh = !existsSync(cfg);
+  if (fresh) {
+    // An existing project starts with the planner alone: it reads the repo, talks it over
+    // with the user and only then sets up docs, rules, test command and the rest of the team.
+    const c = JSON.parse(readFileSync(join(TOOL, 'templates', 'agent-miner.json'), 'utf8'));
     c.project = basename(repo);
+    c.stage = 'onboard';
+    c.testCommand = null;
+    c.agents = c.agents.filter((a) => a.agent === 'planner');
     writeFileSync(cfg, JSON.stringify(c, null, 2) + '\n');
     console.log(`yazıldı: ${cfg}`);
   }
+  const kept = join(repo, '.claude', 'agent-miner-onceki');
   for (const f of readdirSync(join(TOOL, 'templates', 'agents'))) {
-    const dest = join(repo, '.claude', 'agents', f);
-    if (!existsSync(dest)) { copyFileSync(join(TOOL, 'templates', 'agents', f), dest); console.log(`yazıldı: ${dest}`); }
+    const dest = join(agentsDir, f);
+    if (existsSync(dest)) {
+      // The project's own agent of the same name (not one of ours) is kept aside for the
+      // planner to fold its rules into ours during onboarding; git still has it too.
+      if (!fresh || readFileSync(dest, 'utf8').includes('agent-miner')) continue;
+      mkdirSync(kept, { recursive: true });
+      renameSync(dest, join(kept, f));
+      console.log(`projenin eski ${f} dosyası: ${join(kept, f)}`);
+    }
+    copyFileSync(join(TOOL, 'templates', 'agents', f), dest);
+    console.log(`yazıldı: ${dest}`);
   }
-  console.log(fromUp ? 'Varsayılan ekip eklendi. Test komutunu ve kuralları .claude/ altında projene göre düzenleyebilirsin.' : 'Ajan dosyalarını projene göre düzenle (test komutu, kurallar), sonra: agent-miner up');
+  console.log(fresh
+    ? 'Planlayıcı başlayınca projeyi inceler; dashboard\'da onunla konuş, onaylarınla dokümanları, kuralları ve ekibi kurar.'
+    : 'Ayar zaten vardı, eksik ajan dosyaları eklendi.');
 }
 
 function cmdUp(args) {
@@ -225,7 +243,7 @@ function cmdUp(args) {
     if (!opts['no-open'] && process.platform === 'darwin') spawnSync('sh', ['-c', `(sleep 2; open http://127.0.0.1:${PORT}) >/dev/null 2>&1 &`]);
     return;
   }
-  if (!existsSync(join(root, CONFIG_PATH))) cmdInit(root, true);
+  if (!existsSync(join(root, CONFIG_PATH))) cmdInit(root);
   const p = loadProject(dir);
   rememberProject(p);
   const settings = writeSettings(p);
