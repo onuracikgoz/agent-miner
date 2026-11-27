@@ -217,7 +217,14 @@ function cmdUp(args) {
   let dir = '.';
   if (rest[0] && (rest[0].includes('/') || rest[0] === '.' || existsSync(rest[0]))) dir = rest.shift();
   // A repo without agent-miner gets the default crew (planner, developer, tester) first.
-  const root = gitRoot(resolve(dir)) || die(`Git reposu değil: ${dir}. Önce: git init`);
+  const root = gitRoot(resolve(dir));
+  if (!root) {
+    // Not inside a project: just open the dashboard, where a project can be created or added.
+    startDashboard();
+    console.log(`Dashboard: http://127.0.0.1:${PORT}  (burada bir proje yok; dashboard'dan + Maden ile aç ya da ekle)`);
+    if (!opts['no-open'] && process.platform === 'darwin') spawnSync('sh', ['-c', `(sleep 2; open http://127.0.0.1:${PORT}) >/dev/null 2>&1 &`]);
+    return;
+  }
   if (!existsSync(join(root, CONFIG_PATH))) cmdInit(root, true);
   const p = loadProject(dir);
   rememberProject(p);
