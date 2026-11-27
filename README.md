@@ -55,7 +55,7 @@ Sonra iki dosyayı projene göre düzenle:
 | `agents[].dir` | `main` (repo), `worktree` (ajana özel git worktree, `../<repo>-worktrees/<ad>`) ya da göreli yol |
 | `agents[].permissionMode` | `default`, `acceptEdits`, `plan` … |
 | `agents[].model` | `haiku`, `sonnet`, `opus` (boşsa ajan dosyasındaki) |
-| `agents[].addDirs` | Ajanın ayrıca erişeceği klasörler |
+| `agents[].addDirs` | Ajanın ayrıca erişeceği klasörler (repoya göreli, mutlak ya da `~/…`) |
 | `allow`, `deny` | Sadece bu ajanlara eklenen izin kuralları |
 
 `.claude/agents/*.md`: şablonlar genel akışı anlatır. Projenin kurallarını (`CLAUDE.md`), hızlı test komutlarını, dokunulmaması gerekenleri ekle.
