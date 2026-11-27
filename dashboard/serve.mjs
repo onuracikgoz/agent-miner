@@ -173,7 +173,7 @@ async function handle(req, res) {
     if (req.method === 'GET' && url.pathname === '/api/overview') return json(res, 200, await overview());
     if (req.method === 'GET' && url.pathname === '/api/state') return json(res, 200, await projectState(projectOf(q('project'))));
     if (req.method === 'GET' && url.pathname === '/api/pane') {
-      return json(res, 200, { text: await capture(await paneOf(projectOf(q('project')), q('agent'))) });
+      return json(res, 200, { text: await capture(await paneOf(projectOf(q('project')), q('agent')), Math.max(60, Math.min(3000, Number(q('lines')) || 60))) });
     }
     if (req.method === 'POST') {
       if (req.headers['x-am'] !== '1') return json(res, 403, { error: 'missing header' });
