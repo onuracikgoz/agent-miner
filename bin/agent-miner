@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { collectAgents, agentPane } from '../lib/agents.mjs';
 import * as B from '../lib/board.mjs';
 import { CONFIG_PATH, gitRoot, loadProject, rememberProject, resolveProjectName } from '../lib/project.mjs';
-import { HOME, projectDir, readJson } from '../lib/state.mjs';
+import { HOME, agentDir, projectDir, readJson, safeName, slug, writeJson } from '../lib/state.mjs';
 import { capture, hasSession, sendKey, sendText, tmuxSync, windowNames } from '../lib/tmux.mjs';
 
 const TOOL = dirname(dirname(realpathSync(fileURLToPath(import.meta.url))));
@@ -23,7 +23,8 @@ const CLAUDE = process.env.AGENT_MINER_CLAUDE || 'claude';
 const HELP = `agent-miner: Claude Code ajanlarını tmux'ta çalıştır, dashboard'dan izle ve yönet.
 
 Kurulum ve çalıştırma
-  agent-miner init [klasör]          projeye .claude/agent-miner.json ve örnek ajanları ekle
+  agent-miner new <ad> [--dir …]    sıfırdan proje: boş repo + planlayıcı, fikri onunla konuş
+  agent-miner init [klasör]          var olan projeye .claude/agent-miner.json ve örnek ajanları ekle
   agent-miner up [klasör] [ajan…]    projenin ajanlarını ve dashboard'u başlat (http://127.0.0.1:${PORT})
   agent-miner attach [proje]         tmux panellerine bak (Ctrl-b n/p: sonraki/önceki, Ctrl-b d: çık)
   agent-miner status                 çalışan projeler ve ajanlar
@@ -84,7 +85,9 @@ function writeSettings(p) {
   const any = [{ matcher: '*', hooks: hook }];
   const settings = {
     permissions: {
-      allow: ['Bash(agent-miner board:*)', 'Bash(agent-miner send:*)', 'Bash(agent-miner agents:*)', 'Bash(agent-miner project:*)', 'Bash(agent-miner screen:*)', ...p.allow],
+      allow: ['Bash(agent-miner board:*)', 'Bash(agent-miner send:*)', 'Bash(agent-miner agents:*)', 'Bash(agent-miner project:*)', 'Bash(agent-miner screen:*)',
+        'Bash(agent-miner up:*)', 'Bash(git status:*)', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git add:*)', 'Bash(git commit:*)',
+        'Bash(git switch:*)', 'Bash(git fetch:*)', 'Bash(git branch:*)', ...p.allow],
       deny: ['Bash(git push --force:*)', 'Bash(git push -f:*)', `Bash(git push origin ${p.baseBranch}:*)`, `Bash(git push origin HEAD:${p.baseBranch}:*)`,
         'Bash(gh pr merge:*)', 'Bash(git reset --hard:*)', 'Bash(rm -rf:*)', 'Read(./.env)', 'Read(./**/.env)', ...p.deny],
     },
@@ -101,11 +104,23 @@ function writeSettings(p) {
 function worktreeNew(p, name) {
   const dir = join(p.worktreesDir, name);
   if (existsSync(dir)) return dir;
-  try { execFileSync('git', ['-C', p.repo, 'fetch', '-q', 'origin', p.baseBranch], { stdio: 'inherit' }); } catch { console.error(`uyarı: origin/${p.baseBranch} çekilemedi`); }
+  // origin/<base> when the project has a remote, else the local branch (a new project).
+  let base = p.baseBranch;
+  if (spawnSync('git', ['-C', p.repo, 'remote', 'get-url', 'origin']).status === 0) {
+    try { execFileSync('git', ['-C', p.repo, 'fetch', '-q', 'origin', p.baseBranch], { stdio: 'inherit' }); base = `origin/${p.baseBranch}`; }
+    catch { console.error(`uyarı: origin/${p.baseBranch} çekilemedi, yerel ${p.baseBranch} kullanılıyor`); }
+  }
   mkdirSync(p.worktreesDir, { recursive: true });
   // Detached at the base; the developer opens a branch per task inside it.
-  execFileSync('git', ['-C', p.repo, 'worktree', 'add', '-q', '--detach', dir, `origin/${p.baseBranch}`], { stdio: 'inherit' });
+  execFileSync('git', ['-C', p.repo, 'worktree', 'add', '-q', '--detach', dir, base], { stdio: 'inherit' });
   return dir;
+}
+
+function preRegister(project, a, pane, cwd) {
+  const file = join(agentDir(project, a.name), 'hook.json');
+  const prev = readJson(file, {});
+  const now = new Date().toISOString();
+  writeJson(file, { ...prev, name: a.name, project, role: a.agent, pane, cwd, status: 'idle', activity: 'Başlatılıyor (ilk açılışta klasör güven sorusu çıkabilir: Onayla)', updatedAt: now });
 }
 
 // ---------- dashboard ----------
@@ -144,6 +159,39 @@ function startDashboard(restart = false) {
 }
 
 // ---------- commands ----------
+function projectsRoot() {
+  const cfg = readJson(join(HOME, 'config.json'), {});
+  const root = process.env.AGENT_MINER_PROJECTS || cfg.projectsRoot || join(homedir(), 'agent-miner-projects');
+  return root.startsWith('~/') ? join(homedir(), root.slice(2)) : resolve(root);
+}
+
+// A brand-new project: an empty git repo with only the planner. You tell the planner
+// the idea; it writes CLAUDE.md, docs, the team and the board, then starts the team.
+function cmdNew(args) {
+  const { opts, rest } = takeOpts(args, ['dir', 'no-open!', 'no-up!']);
+  const name = slug(rest.join(' '));
+  if (!name) die('kullanım: agent-miner new <proje-adı> [--dir <klasör>]');
+  const repo = opts.dir ? resolve(opts.dir.replace(/^~(?=\/)/, homedir())) : join(projectsRoot(), name);
+  if (existsSync(repo) && readdirSync(repo).length) die(`Klasör boş değil: ${repo}`);
+  mkdirSync(join(repo, '.claude', 'agents'), { recursive: true });
+  const git = (...a) => execFileSync('git', ['-C', repo, ...a], { stdio: ['ignore', 'ignore', 'inherit'] });
+  git('init', '-q', '-b', 'main');
+  const cfg = JSON.parse(readFileSync(join(TOOL, 'templates', 'agent-miner.json'), 'utf8'));
+  cfg.project = name;
+  cfg.stage = 'kickoff';
+  cfg.testCommand = null;
+  cfg.agents = cfg.agents.filter((a) => a.agent === 'planner');
+  writeFileSync(join(repo, CONFIG_PATH), JSON.stringify(cfg, null, 2) + '\n');
+  for (const f of readdirSync(join(TOOL, 'templates', 'agents'))) copyFileSync(join(TOOL, 'templates', 'agents', f), join(repo, '.claude', 'agents', f));
+  writeFileSync(join(repo, 'README.md'), `# ${name}\n\nagent-miner ile başlatıldı. Fikir ve kurallar planlayıcıyla konuşulduktan sonra burada.\n`);
+  git('add', '-A');
+  git('-c', 'user.name=agent-miner', '-c', 'user.email=agent-miner@localhost', 'commit', '-q', '-m', 'Start project with agent-miner');
+  console.log(`Proje oluşturuldu: ${repo}`);
+  if (opts['no-up']) return;
+  cmdUp([repo, ...(opts['no-open'] ? ['--no-open'] : [])]);
+  console.log('Dashboard\'da planlayıcıya fikrini yaz. Konuşup anlaşınca projenin dosyalarını ve görevlerini o kuracak.');
+}
+
 function cmdInit(dir = '.') {
   const repo = gitRoot(resolve(dir)) || die(`Git reposu değil: ${dir}`);
   const cfg = join(repo, CONFIG_PATH);
@@ -183,8 +231,10 @@ function cmdUp(args) {
     const env = `PATH=${sh(BIN)}:"$PATH" AGENT_MINER_PROJECT=${sh(p.name)} AGENT_MINER_AGENT=${sh(a.name)} AGENT_MINER_ROLE=${sh(a.agent)}`;
     const flags = [`--agent ${sh(a.agent)}`, `-n ${sh(a.name)}`, `--permission-mode ${sh(a.permissionMode)}`, `--settings ${sh(settings)}`,
       ...(a.model ? [`--model ${sh(a.model)}`] : []), ...a.addDirs.map((d) => `--add-dir ${sh(d)}`)];
-    tmuxSync('new-window', '-d', '-t', `${session}:`, '-n', a.name, '-c', cwd);
-    tmuxSync('send-keys', '-t', `${session}:${a.name}`, `${env} ${sh(CLAUDE)} ${flags.join(' ')}`, 'Enter');
+    const pane = tmuxSync('new-window', '-d', '-P', '-F', '#{pane_id}', '-t', `${session}:`, '-n', a.name, '-c', cwd).trim();
+    // Known to the dashboard right away, so its first questions (folder trust) can be answered from there.
+    preRegister(p.name, a, pane, cwd);
+    tmuxSync('send-keys', '-t', pane, `${env} ${sh(CLAUDE)} ${flags.join(' ')}`, 'Enter');
     console.log(`  ${a.name} (${a.agent}) → ${cwd}`);
   }
   console.log(`Dashboard: http://127.0.0.1:${PORT}${ip ? `   Telefon: agent-miner phone` : ''}`);
@@ -255,7 +305,7 @@ function printTask(t) {
 }
 
 function cmdBoard(project, args) {
-  const by = process.env.AGENT_MINER_AGENT || 'onur';
+  const by = process.env.AGENT_MINER_AGENT || process.env.USER || 'kullanıcı';
   const [sub, ...rest] = args;
   const upd = (fn) => B.updateBoard(project, fn);
   switch (sub) {
@@ -307,6 +357,7 @@ async function main() {
   const project = () => resolveProjectName(opts.project);
   switch (cmd) {
     case 'init': return cmdInit(args[0]);
+    case 'new': return cmdNew(args);
     case 'up': return cmdUp(args);
     case 'dash': {
       const r = spawnSync('node', [join(TOOL, 'dashboard', 'serve.mjs')], { stdio: 'inherit' });
@@ -342,7 +393,9 @@ async function main() {
     case 'key': return sendKey(await paneOrDie(project(), args[0]), args[1]);
     case 'screen': return console.log(await capture(await paneOrDie(project(), args[0]), Number(args[1]) || 40));
     case 'project': {
-      const info = readJson(join(projectDir(project()), 'project.json'));
+      let info = readJson(join(projectDir(project()), 'project.json'));
+      // Re-read the repo's config so edits (e.g. the planner ending kickoff) show at once.
+      try { if (info?.repo) { const p = loadProject(info.repo); rememberProject(p); info = readJson(join(projectDir(p.name), 'project.json')); } } catch {}
       return console.log(JSON.stringify(info || { name: project() }, null, 2));
     }
     case 'worktree': {

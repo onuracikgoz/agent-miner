@@ -6,16 +6,45 @@
 // HOST can list several addresses (loopback and the Tailscale IP). Connections that
 // arrive on a non-loopback address must carry the token; the Mac's own browser does not.
 import { createServer } from 'node:http';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { homedir } from 'node:os';
 import { readFile, rm } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { agentPane, collectAgents, collectTests } from '../lib/agents.mjs';
 import * as B from '../lib/board.mjs';
-import { HOME, listProjects, projectDir, readJson, safeName } from '../lib/state.mjs';
+import { HOME, listProjects, projectDir, readJson, safeName, slug } from '../lib/state.mjs';
 import { capture, livePanes, sendKey, sendText } from '../lib/tmux.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
+const CLI = fileURLToPath(new URL('../bin/agent-miner', import.meta.url));
+const run = promisify(execFile);
+
+// Runs the agent-miner CLI (new, init, up) and returns its output.
+async function cli(...args) {
+  try {
+    const { stdout, stderr } = await run(process.execPath, [CLI, ...args], { timeout: 120_000, cwd: homedir() });
+    return (stdout + stderr).trim();
+  } catch (e) {
+    throw new Error(((e.stdout || '') + (e.stderr || '')).trim() || e.message);
+  }
+}
+
+const remoteCache = new Map();
+async function githubUrl(repo) {
+  if (!repo) return null;
+  if (remoteCache.has(repo)) return remoteCache.get(repo);
+  let url = null;
+  try {
+    const r = (await run('git', ['-C', repo, 'remote', 'get-url', 'origin'])).stdout.trim();
+    const m = r.match(/github\.com[:/](.+?)(\.git)?$/);
+    url = m ? `https://github.com/${m[1]}` : null;
+  } catch {}
+  remoteCache.set(repo, url);
+  return url;
+}
 const port = Number(process.env.PORT || 7380);
 const hosts = String(process.env.HOST || '127.0.0.1').split(',').map((h) => h.trim()).filter(Boolean);
 const readText = (f) => { try { return readFileSync(f, 'utf8').trim(); } catch { return ''; } };
@@ -35,9 +64,10 @@ const DISPATCH_PROMPT = `Otomatik dağıtım açıldı. \`agent-miner board\` ve
 async function projectState(project) {
   const panes = await livePanes();
   const agents = await collectAgents(project, panes);
+  const info = readJson(join(projectDir(project), 'project.json'));
   return {
     project,
-    info: readJson(join(projectDir(project), 'project.json')),
+    info: info ? { ...info, github: await githubUrl(info.repo) } : null,
     agents,
     tests: await collectTests(project),
     board: B.loadBoard(project),
@@ -109,7 +139,7 @@ async function paneOf(project, agent) {
 }
 
 function boardOp(project, body) {
-  const by = 'onur';
+  const by = process.env.USER || 'kullanıcı';
   return B.updateBoard(project, (b) => {
     switch (body.op) {
       case 'phase': return B.addPhase(b, { title: body.title, note: body.note || '' });
@@ -142,7 +172,23 @@ async function handle(req, res) {
     if (req.method === 'POST') {
       if (req.headers['x-am'] !== '1') return json(res, 403, { error: 'missing header' });
       const body = await readBody(req);
+      if (url.pathname === '/api/projects/new') {
+        if (!String(body.name || '').trim()) return json(res, 400, { error: 'Proje adı boş' });
+        const out = await cli('new', String(body.name).trim(), '--no-open', ...(body.dir ? ['--dir', String(body.dir)] : []));
+        return json(res, 200, { ok: true, output: out, project: slug(body.name) });
+      }
+      if (url.pathname === '/api/projects/add') {
+        const dir = String(body.dir || '').trim().replace(/^~(?=\/)/, homedir());
+        if (!dir) return json(res, 400, { error: 'Klasör boş' });
+        const out = [await cli('init', dir), await cli('up', dir, '--no-open')].join('\n');
+        return json(res, 200, { ok: true, output: out });
+      }
       const project = projectOf(body.project);
+      if (url.pathname === '/api/up') {
+        const repo = readJson(join(projectDir(project), 'project.json'))?.repo;
+        if (!repo) return json(res, 404, { error: 'Projenin klasörü bilinmiyor; terminalde bir kez agent-miner up çalıştır' });
+        return json(res, 200, { ok: true, output: await cli('up', repo, '--no-open') });
+      }
       switch (url.pathname) {
         case '/api/send': {
           const text = String(body.text || '').trim();

@@ -96,6 +96,11 @@
   .notes li { padding: 3px 0; border-bottom: 1px dashed var(--line); overflow-wrap: anywhere; }
   .addform { display: none; flex-direction: column; gap: 6px; border: 1px dashed var(--line); border-radius: 8px; padding: 10px; }
   .addform.open { display: flex; }
+  .projform { margin: 12px 20px 0; background: var(--card); }
+  .projinfo { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 12.5px; color: var(--muted); }
+  .projinfo code { font-family: var(--mono); font-size: 12px; color: var(--text); overflow-wrap: anywhere; }
+  .projinfo a { color: var(--accent); }
+  .kickoff { border: 1px solid var(--accent); border-radius: 10px; padding: 10px 14px; background: var(--card); }
   .switch { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; }
 </style>
 </head>
@@ -103,11 +108,21 @@
 <header>
   <h1>agent-miner</h1>
   <nav class="projects" id="projects"></nav>
+  <button class="small" data-act="toggle-form" data-form="project" title="Yeni proje aç ya da var olan bir klasörü ekle">+ Proje</button>
   <div class="stat"><b id="active">–</b><span>çalışıyor / bekliyor</span></div>
   <div class="stat"><b id="today">–</b><span>bugün, tüm projeler (API karşılığı)</span></div>
   <div class="limits" id="limits"></div>
   <span class="muted" id="updated" style="margin-left:auto"></span>
 </header>
+<div class="addform projform" data-form-body="project">
+  <b>Yeni proje</b>
+  <span class="muted">Boş bir klasör ve git reposu açılır, içinde sadece planlayıcı başlar. Ona fikrini yaz; konuşup anlaşınca projenin dosyalarını, ekibini ve görevlerini o kurar.</span>
+  <div class="row"><input type="text" name="name" placeholder="Proje adı (ör. balik-oyunu)" style="flex:1;min-width:180px"><button class="primary small" data-act="new-project">Oluştur</button></div>
+  <b style="margin-top:8px">Var olan proje</b>
+  <span class="muted">Bir git reposunun klasörü. Ayar ve ajan dosyaları yoksa eklenir, sonra ajanlar başlar.</span>
+  <div class="row"><input type="text" name="dir" placeholder="~/myprojects/collection-fishing" style="flex:1;min-width:180px"><button class="small" data-act="add-project">Ekle ve başlat</button></div>
+  <pre class="out" hidden></pre><span class="err"></span>
+</div>
 <main id="main"><div class="empty">Yükleniyor…</div></main>
 
 <script>
@@ -305,7 +320,16 @@ async function refresh(force) {
     const s = (last = await api('/api/state?project=' + encodeURIComponent(ui.project)));
     $('#active').textContent = `${s.agents.filter((a) => a.state === 'working').length} / ${s.agents.filter((a) => a.state === 'waiting').length}`;
     $('#updated').textContent = 'güncellendi ' + clock(o.now);
-    $('#main').innerHTML = `<section><h2>Ajanlar</h2>${s.agents.length
+    const info = s.info || {};
+    const kickoff = info.stage === 'kickoff';
+    $('#main').innerHTML = `<section class="projinfo">
+        <span>Klasör <code>${esc(info.repo || '?')}</code></span>
+        ${info.github ? `<a href="${esc(info.github)}" target="_blank" rel="noopener">${esc(info.github.replace('https://', ''))}</a>` : '<span>GitHub remote yok</span>'}
+        ${info.testCommand ? `<span>Test <code>${esc(info.testCommand)}</code></span>` : ''}
+        <button class="small" data-act="up" title="Ayar dosyasındaki ajanlardan çalışmayanları başlatır">Ajanları başlat</button><span class="err"></span>
+      </section>
+      ${kickoff ? `<div class="kickoff"><b>Başlangıç aşaması.</b> Planlayıcıya fikrini yaz ve onunla tartış. Anlaşınca <code>CLAUDE.md</code>, dokümanlar, ekip ve görevleri o kuracak, sonra developer ve tester burada belirecek.</div>` : ''}
+      <section><h2>Ajanlar</h2>${s.agents.length
       ? `<div class="agents">${s.agents.map((a) => agentCard(a, s.board.tasks)).join('')}</div>`
       : `<div class="empty">Bu projede çalışan ajan yok. Proje klasöründe <code>agent-miner up</code>.</div>`}</section>`
       + boardHtml(s) + testsHtml(s.tests);
@@ -378,6 +402,22 @@ document.addEventListener('click', (e) => {
   if (a === 'pane') { ui.openPanes.has(name) ? ui.openPanes.delete(name) : ui.openPanes.add(name); return refresh(true); }
   if (a === 'forget') return act(btn, () => api('/api/forget', { agent: name }));
   if (a === 'dispatch') return act(btn, () => api('/api/dispatch', {}));
+  if (a === 'up') return act(btn, () => api('/api/up', {}));
+  if (a === 'new-project' || a === 'add-project') {
+    const f = btn.closest('[data-form-body]'); const out = f.querySelector('pre.out');
+    const v = (n) => f.querySelector(`[name=${n}]`).value.trim();
+    const isNew = a === 'new-project';
+    if (!v(isNew ? 'name' : 'dir')) return;
+    btn.disabled = true; out.hidden = false; out.textContent = isNew ? 'Proje açılıyor…' : 'Ekleniyor…';
+    return act(btn, async () => {
+      try {
+        const r = await api(isNew ? '/api/projects/new' : '/api/projects/add', isNew ? { name: v('name') } : { dir: v('dir') });
+        out.textContent = r.output || 'Tamam';
+        if (r.project) { ui.project = r.project; try { localStorage.setItem('am.project', ui.project); } catch {} }
+        f.querySelectorAll('input').forEach((i) => (i.value = ''));
+      } finally { btn.disabled = false; }
+    });
+  }
   if (a === 'toggle-form') {
     const k = btn.dataset.form; ui.openForms.has(k) ? ui.openForms.delete(k) : ui.openForms.add(k);
     const f = document.querySelector(`[data-form-body="${CSS.escape(k)}"]`); f.classList.toggle('open'); f.querySelector('input')?.focus(); return;

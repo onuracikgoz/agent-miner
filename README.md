@@ -1,13 +1,13 @@
 # agent-miner
 
-Claude Code ajanlarını (planlayıcı, geliştirici, test) Mac'inde tmux'ta çalıştırır, hepsini tek bir yerel dashboard'dan izlersin ve yönetirsin. Bir görev panosu vardır: fazlar ve altında görevler. Planlayıcı görevleri geliştiricilere dağıtır, test ajanı onaylayınca sıradakine geçer.
+Bir fikirle başlarsın: planlayıcıyla konuşursun, o projeyi kurar ve işi görevlere böler; geliştirici ve test ajanları görevleri sırayla bitirir. Claude Code ajanlarını (planlayıcı, geliştirici, test) Mac'inde tmux'ta çalıştırır, hepsini tek bir yerel dashboard'dan izlersin ve yönetirsin. Bir görev panosu vardır: fazlar ve altında görevler. Planlayıcı görevleri geliştiricilere dağıtır, test ajanı onaylayınca sıradakine geçer.
 
 Herhangi bir projede çalışır. Projeye özel tek şey, projenin kendi reposundaki küçük bir ayar dosyası ve ajan tanımlarıdır.
 
 - Ajan başına: durum (çalışıyor, seni bekliyor, boşta), şu an ne yaptığı, bağlam doluluğu, maliyet (oturum, bugün, toplam), model, branch, son olaylar.
 - Karttan prompt gönderme, izin sorusunu onaylama ya da durdurma, modeli değiştirme, terminalin son satırlarını görme.
 - Görev panosu: faz ve görev ekleme, durum, atanan, branch, bağımlılık, notlar. "Dağıtımı başlat" ile planlayıcı işi kendisi yürütür.
-- Birden çok proje: üstte proje sekmeleri. Plan limitleri (5 saatlik, haftalık) üst barda.
+- Birden çok proje: üstte proje sekmeleri, her birinde klasörü ve GitHub linki. "+ Proje" ile yeni proje ya da var olan klasör. Plan limitleri (5 saatlik, haftalık) üst barda.
 - Veritabanı yok: her şey `~/.agent-miner/` altında JSON.
 - Telefondan: Tailscale üzerinden, token ile.
 
@@ -20,14 +20,32 @@ git clone https://github.com/onuracikgoz/agent-miner ~/myprojects/agent-miner
 ~/myprojects/agent-miner/bin/agent-miner install   # agent-miner komutunu PATH'e ekler
 ```
 
-## Bir projeye ekleme
+## Sıfırdan proje
+
+Dashboard'da **+ Proje → Yeni proje**, ya da:
+
+```bash
+agent-miner new "Balık Oyunu"     # ~/agent-miner-projects/balik-oyunu (--dir ile başka yer)
+```
+
+1. Boş bir git reposu açılır, içinde sadece planlayıcı başlar (aşama: `kickoff`).
+2. Dashboard'da planlayıcıya fikrini yaz. Özetler, birkaç soru sorar (platform, teknoloji, ilk sürümün kapsamı, kurallar), bir öneri yapar; anlaşana kadar tartışırsınız.
+3. Onaylayınca projeyi o kurar: `CLAUDE.md`, `docs/fikir.md`, `docs/fazlar.md`, projeye göre ajan talimatları, test komutu, ekip (dev1, tester) ve panoda fazlar ve görevler. Commit'ler ve `agent-miner up` ile ekibi başlatır.
+4. **Dağıtımı başlat**: görevler sırayla yapılır (aşağıda Görev akışı).
+
+Projelerin varsayılan klasörü `~/agent-miner-projects`; değiştirmek için `~/.agent-miner/config.json` içine `{ "projectsRoot": "~/projects" }` ya da `AGENT_MINER_PROJECTS`. Remote şart değil; GitHub reposu açarsan ajanlar branch'leri oraya push'lar.
+
+## Var olan bir projeye ekleme
+
+Dashboard'da **+ Proje → Var olan proje** (klasör yolu), ya da:
 
 ```bash
 cd ~/myprojects/projem
 agent-miner init      # .claude/agent-miner.json ve .claude/agents/{planner,developer,tester}.md
+agent-miner up
 ```
 
-Sonra iki dosyayı projene göre düzenle:
+Sonra iki dosyayı projene göre düzenle (ya da planlayıcıdan iste):
 
 `.claude/agent-miner.json`:
 
@@ -49,6 +67,7 @@ Sonra iki dosyayı projene göre düzenle:
 | Alan | Anlamı |
 |---|---|
 | `project` | Dashboard'daki adı |
+| `stage` | `kickoff`: sadece planlayıcı, fikir konuşuluyor. `build` (varsayılan): ekip çalışıyor |
 | `baseBranch` | Worktree'ler `origin/<baseBranch>`'ten açılır; ajanlar bu branch'e push edemez |
 | `testCommand` | Test ajanının çalıştırdığı komut. `{branch}` yerine test edilecek branch gelir |
 | `agents[].agent` | `.claude/agents/<agent>.md` |
@@ -85,6 +104,9 @@ Durumlar: `todo` Yapılacak, `doing` Yapılıyor, `testing` Testte, `failed` Tes
 ### Komutlar
 
 ```
+agent-miner new "Ad" [--dir …]             sıfırdan proje
+agent-miner init [klasör]                  var olan projeye ekle
+agent-miner up [klasör] [ajan…]            ajanları başlat (çalışmayanları)
 agent-miner board                          pano
 agent-miner board show T3 | next
 agent-miner board phase "Faz adı" [--note …]
