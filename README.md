@@ -98,6 +98,7 @@ Dashboard bir maden sahnesi. Her proje üstte bir maden sekmesi, her ajan bir ma
 - **Madenciye tıkla**: ajanın gerçek terminali açılır (xterm.js, tmux'a bağlı). Claude'u Terminal'deki gibi kullanırsın: `/` komutları, ok tuşlarıyla seçim, login. Altındaki Esc, Tab, ↑, ↓, Enter, Ctrl-C düğmeleri telefonda işe yarar. Geçmişi fare tekerleğiyle ya da telefonda parmakla kaydırırsın; en alta inince canlıya döner. Metin seçip kopyalamak için Mac'te Option, diğerlerinde Shift basılıyken sürükle. Pencereyi kapatmak ajanı durdurmaz.
 - Tabeladaki **i**: ayrıntılar (model seçimi, branch, klasör, son olaylar).
 - **📜 Görevler**: sağdan açılan defter. Fazlar ve görevler, testler, proje ayarı.
+- **🖼 Görseller**: ajanların gösterdiği resimler (ekran görüntüsü, render, grafik). Ajan `agent-miner show <resim|klasör…> --title "…" --task T3` der; yeni resim gelince madencinin tabelasında 🖼 yanar. Resme tıklayınca tam ekran açılır: ← → aynı gönderinin resimleri, ↑ ↓ diğer gönderiler, telefonda kaydırarak.
 - Üst bar: bugünün toplam harcaması ve plan limitleri.
 
 Telefonda madenciler büyük görünür, yana kaydırarak gezersin.

@@ -17,6 +17,7 @@ Görev gelince (genelde planlayıcıdan "Görev T#: …"):
 Test kaldı diye düzeltme istenince aynı branch'te düzelt, push'la, 5. adımı tekrarla.
 
 Kurallar:
+- Kullanıcıya göstermen gereken bir resim varsa (ekran görüntüsü, render, grafik, tasarım): `agent-miner show <resim|klasör…> --title "kısa başlık" --task T#`. Dashboard'da görünür. Aynı işe ait resimleri tek komutta ver (ya da bir klasöre koyup klasörü ver), kullanıcı ← → ile aralarında gezer.
 - Ana branch'e push yok, merge yok, force push yok. Merge'ü kullanıcı elle yapar.
 - Yapamadığın ya da belirsiz bir şey varsa uydurma: `agent-miner board note T# "soru: …"` yaz ve planlayıcıya bildir.
 - Bitirince yeni bir şeye başlama, sıradaki görevi planlayıcı verir.

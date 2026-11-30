@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { collectAgents, agentPane } from '../lib/agents.mjs';
 import * as B from '../lib/board.mjs';
 import { CONFIG_PATH, gitRoot, loadProject, rememberProject, resolveProjectName } from '../lib/project.mjs';
-import { HOME, agentDir, projectDir, readJson, safeName, slug, writeJson } from '../lib/state.mjs';
+import { HOME, agentDir, identity, projectDir, readJson, safeName, slug, writeJson } from '../lib/state.mjs';
+import { addShot } from '../lib/shots.mjs';
 import { capture, hasSession, sendKey, sendText, tmuxSync, windowNames } from '../lib/tmux.mjs';
 
 const TOOL = dirname(dirname(realpathSync(fileURLToPath(import.meta.url))));
@@ -39,6 +40,8 @@ Ajanlar arası (ajanların kendisi de kullanır)
   agent-miner send <ajan> <metin…>   ajana prompt gönder (metin yoksa stdin)
   agent-miner key <ajan> <tuş>       escape | enter | ctrl-c | shift-tab
   agent-miner screen <ajan>          ajanın terminalinin son satırları
+  agent-miner show <resim|klasör…> [--title "…"] [--task T3]
+                                     resimleri kullanıcıya dashboard'da göster
   agent-miner project                proje ayarı (test komutu vb.)
   agent-miner worktree new|rm|list [ad]
 
@@ -86,7 +89,7 @@ function writeSettings(p) {
   const settings = {
     permissions: {
       allow: ['Bash(agent-miner board:*)', 'Bash(agent-miner send:*)', 'Bash(agent-miner agents:*)', 'Bash(agent-miner project:*)', 'Bash(agent-miner screen:*)',
-        'Bash(agent-miner up:*)', 'Bash(git status:*)', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git add:*)', 'Bash(git commit:*)',
+        'Bash(agent-miner up:*)', 'Bash(agent-miner show:*)', 'Bash(git status:*)', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git add:*)', 'Bash(git commit:*)',
         'Bash(git switch:*)', 'Bash(git fetch:*)', 'Bash(git branch:*)', 'Bash(git ls-files:*)', 'Bash(git rev-parse:*)',
         // Read-only looking around, so studying a project does not stop at every command.
         'Bash(ls:*)', 'Bash(cat:*)', 'Bash(head:*)', 'Bash(tail:*)', 'Bash(wc:*)', 'Bash(tree:*)', 'Bash(pwd)',
@@ -447,6 +450,12 @@ async function main() {
       return execFileSync('git', ['-C', p.repo, 'worktree', 'list'], { stdio: 'inherit' });
     }
     case 'board': return cmdBoard(project(), args);
+    case 'show': {
+      const { opts: o, rest: files } = takeOpts(args, ['title', 'task', 'agent']);
+      if (!files.length) die('kullanım: agent-miner show <resim|klasör…> [--title "…"] [--task T3]');
+      const meta = addShot(project(), o.agent || identity().agent, files, { title: o.title || '', task: o.task || '' });
+      return console.log(`Dashboard'da gösterildi: ${meta.files.length} resim${meta.title ? ` (${meta.title})` : ''}`);
+    }
     case undefined:
     case 'help':
     case '-h':

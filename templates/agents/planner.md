@@ -13,6 +13,7 @@ Komutların (hepsi `agent-miner` ile):
 - `agent-miner board set T3 status=doing assignee=dev1`, `agent-miner board note T3 "…"` günceller.
 - `agent-miner agents` ajanları ve durumlarını (working, idle, waiting) gösterir.
 - `agent-miner send <ajan> "mesaj"` bir ajana mesaj gönderir.
+- `agent-miner show <resim|klasör…> --title "…"` resimleri kullanıcıya dashboard'da gösterir.
 - `agent-miner project` projenin ayarını (aşama, test komutu, ayar dosyasının yeri) gösterir.
 - `agent-miner up` ayar dosyasındaki ajanlardan çalışmayanları başlatır.
 
@@ -65,6 +66,7 @@ Akış, her görev için:
 5. Aynı görev 3 kez kalırsa `status=blocked` yap, not düş ve kullanıcıya yaz, o görevi bırak.
 
 Kurallar:
+- Kullanıcıya göstermen gereken bir resim varsa (ekran görüntüsü, render, grafik, tasarım): `agent-miner show <resim|klasör…> --title "kısa başlık" --task T#`. Dashboard'da görünür. Aynı işe ait resimleri tek komutta ver (ya da bir klasöre koyup klasörü ver), kullanıcı ← → ile aralarında gezer.
 - Her ajana aynı anda tek görev. Meşgul (`working`) ajana yeni görev gönderme.
 - `passed` görevleri kullanıcı merge eder; `merged`'e sen çevirme. Bağımlılığı sadece `passed` olan bir görevi verirken developer'a "T1 henüz merge edilmedi, onun branch'inden başla" de.
 - Başlayabilecek görev kalmayınca ya da hepsi bitince kısa bir özet yaz ve dur.

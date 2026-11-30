@@ -154,6 +154,35 @@
   #projwin { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100vw - 24px)); }
   #projwin pre { margin: 0; background: #0b0910; font: 12px/1.35 var(--mono); padding: 8px; white-space: pre-wrap; max-height: 160px; overflow: auto; }
   #toast { position: fixed; z-index: 40; left: 50%; bottom: 18px; transform: translateX(-50%); }
+  #gallery { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(900px, calc(100vw - 24px)); height: min(680px, calc(100vh - 90px)); }
+  #gallery .body { flex: 1; }
+  .shot { border: 2px solid #000; background: #1a1622; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .shot .hd { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .shot .hd b { color: var(--ink); } .shot .hd span { color: var(--dim); font-size: 12px; }
+  .shot .hd .new { color: #1a1206; background: #ffd479; padding: 0 5px; font-size: 11px; font-weight: 700; }
+  .thumbs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+  .thumbs img { height: 92px; max-width: 160px; object-fit: cover; border: 2px solid #000; background: #0b0910; cursor: zoom-in; flex: none; }
+  .thumbs img:hover { outline: 2px solid #ffd479; }
+  #viewer { position: fixed; inset: 0; z-index: 50; background: rgba(8,6,12,.96); display: flex; flex-direction: column; }
+  #viewer.hidden { display: none; }
+  #viewer .vtop { display: flex; align-items: center; gap: 10px; padding: 8px 12px; color: var(--ink); text-shadow: 1px 1px 0 #000; }
+  #viewer .vtop .cap { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #viewer .vtop .cnt { color: #ffd479; font-weight: 700; white-space: nowrap; }
+  #viewer .stage { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; padding: 0 56px; touch-action: pan-y pinch-zoom; }
+  #viewer .stage img { max-width: 100%; max-height: 100%; object-fit: contain; image-rendering: auto; border: 2px solid #000; background: #0b0910; }
+  #viewer .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; font-size: 26px; }
+  #viewer .nav.l { left: 6px; } #viewer .nav.r { right: 6px; }
+  #viewer .nav[disabled] { opacity: .25; }
+  #viewer .strip { display: flex; gap: 6px; padding: 8px 12px; overflow-x: auto; justify-content: center; }
+  #viewer .strip img { height: 52px; border: 2px solid #000; opacity: .55; cursor: pointer; flex: none; }
+  #viewer .strip img.on { opacity: 1; outline: 2px solid #ffd479; }
+  #viewer .hint { color: var(--faint); font-size: 11px; text-align: center; padding-bottom: 8px; }
+  .plate .pic { width: 22px; height: 20px; display: grid; place-items: center; border: 2px solid #000; background: #ffd479; font-size: 12px; cursor: pointer; padding: 0; animation: pulse 1.2s infinite; }
+  @media (max-width: 640px) {
+    #viewer .stage { padding: 0 4px; }
+    #viewer .nav { width: 36px; height: 52px; opacity: .8; }
+    #viewer .hint { display: none; }
+  }
 
   @media (max-width: 640px) {
     #hud { gap: 6px 10px; padding: 6px 10px; }
@@ -174,6 +203,7 @@
   <div class="stat" title="Bugün, tüm projeler (API karşılığı)"><span class="coin"></span><b id="gold">–</b></div>
   <div id="limits" style="display:flex;gap:10px"></div>
   <button class="btn iconbtn" data-act="sound" id="soundBtn" title="Biri seni bekleyince ses">🔕</button>
+  <button class="btn" data-act="gallery" id="galBtn" title="Ajanların gösterdiği resimler">🖼</button>
   <button class="btn" data-act="quest" id="questBtn">📜 Görevler</button>
 </div>
 
@@ -208,6 +238,22 @@
       <span class="err" id="termErr"></span>
     </div>
   </div>
+</div>
+
+<div id="gallery" class="win hidden">
+  <header><span id="galTitle">🖼 Görseller</span><button class="btn x" data-act="close-gal">✕</button></header>
+  <div class="body" id="galBody"></div>
+</div>
+
+<div id="viewer" class="hidden">
+  <div class="vtop"><span class="cap" id="vCap"></span><span class="cnt" id="vCnt"></span><button class="btn x" data-act="close-viewer">✕</button></div>
+  <div class="stage" id="vStage">
+    <button class="btn nav l" data-act="v-prev" title="Önceki (←)">‹</button>
+    <img id="vImg" alt="">
+    <button class="btn nav r" data-act="v-next" title="Sonraki (→)">›</button>
+  </div>
+  <div class="strip" id="vStrip"></div>
+  <div class="hint">← → resimler · ↑ ↓ diğer gönderiler · Esc kapat</div>
 </div>
 
 <div id="details" class="win hidden">
@@ -587,7 +633,7 @@ function renderPlates() {
     const off = a.state === 'offline' || a.state === 'ended';
     const job = tk ? `<b>${esc(tk.id)}</b> ${esc(tk.title)}` : a.state === 'working' ? esc(a.activity || 'Çalışıyor') : esc(STATE[a.state] || a.state);
     return `<div class="plate ${a.state === 'waiting' ? 'need' : ''} ${off ? 'off' : ''}" data-agent="${esc(a.name)}" style="left:${(st.x + 7) * SCALE}px;top:${(FLOOR - 34) * SCALE}px">
-      <div class="top"><span>${role[1]}</span><span class="nm">${esc(a.name)}</span><span class="role">${role[0]}</span><button class="info" data-act="details" title="Detaylar">i</button></div>
+      <div class="top"><span>${role[1]}</span><span class="nm">${esc(a.name)}</span><span class="role">${role[0]}</span><span style="margin-left:auto"></span>${unseenOf(a.name) ? `<button class="pic" data-act="pic" title="Yeni resim: ${esc(unseenOf(a.name).title || 'göster')}">🖼</button>` : ''}<button class="info" data-act="details" title="Detaylar" style="margin-left:4px">i</button></div>
       <div class="money"><span class="coin"></span>${usd(a.cost?.today ?? a.cost?.session)} <span class="muted" style="font-size:11px">bugün</span></div>
       <div class="task" title="${esc(tk ? tk.title : a.activity || '')}">${job}</div>
       <div class="ctxrow"><span>Bağlam</span>${bar(ctxp, 'ctx')}<span>${ctxp == null ? '?' : Math.round(ctxp) + '%'}</span></div>
@@ -629,12 +675,80 @@ function renderHud() {
   }).join('') : '';
   const open = (S?.board?.tasks || []).filter((t) => !['passed', 'merged'].includes(t.status)).length;
   $('#questBtn').innerHTML = `📜 Görevler${open ? `<span class="dot" style="background:#3a84c9">${open}</span>` : ''}`;
+  const fresh = shots().filter((g) => !seenShots().has(g.id)).length;
+  $('#galBtn').innerHTML = `🖼${fresh ? `<span class="dot" style="background:#c98a1a">${fresh}</span>` : ''}`;
+  $('#galBtn').title = shots().length ? `Ajanların gösterdiği resimler (${shots().length})` : 'Ajanlar henüz resim göstermedi';
   $('#soundBtn').textContent = ui.sound ? '🔔' : '🔕';
   const waiting = (O?.projects || []).reduce((n, p) => n + p.waiting, 0);
   document.title = waiting ? `(${waiting}) agent-miner` : 'agent-miner';
   if (ui.sound && waiting > ui.lastWaiting) ding();
   ui.lastWaiting = waiting;
 }
+
+// =====================================================================
+// pictures agents show (agent-miner show): gallery and a full-screen viewer
+// =====================================================================
+const shots = () => S?.shots || [];
+const shotUrl = (g, f) => `/api/shot?project=${encodeURIComponent(ui.project)}&id=${encodeURIComponent(g.id)}&file=${encodeURIComponent(f)}`;
+function seenShots() { try { return new Set(JSON.parse(store('am.seen.' + ui.project) || '[]')); } catch { return new Set(); } }
+function markSeen(ids) {
+  const seen = seenShots(); let changed = false;
+  for (const id of ids) if (!seen.has(id)) { seen.add(id); changed = true; }
+  if (changed) { store('am.seen.' + ui.project, JSON.stringify([...seen].slice(-300))); renderHud(); renderPlates(); }
+}
+// Newest group from this agent that the user has not looked at yet.
+function unseenOf(agent) { const seen = seenShots(); return shots().find((g) => g.agent === agent && !seen.has(g.id)) || null; }
+
+function openGallery() { $('#gallery').classList.remove('hidden'); renderGallery(true); }
+function renderGallery(force) {
+  const win = $('#gallery'); if (win.classList.contains('hidden')) return;
+  const list = shots(), seen = seenShots();
+  const sigNow = ui.project + '|' + list.map((g) => g.id).join(',') + '|' + [...seen].length;
+  if (!force && win.dataset.sig === sigNow) return; win.dataset.sig = sigNow;
+  $('#galTitle').textContent = `🖼 Görseller · ${ui.project || ''}`;
+  $('#galBody').innerHTML = list.length ? list.map((g, gi) => `
+    <div class="shot">
+      <div class="hd">${seen.has(g.id) ? '' : '<span class="new">YENİ</span>'}<b>${esc(g.title || 'Başlıksız')}</b>
+        <span>${esc(g.agent)}${g.task ? ' · ' + esc(g.task) : ''} · ${ago(g.at)} · ${g.files.length} resim</span></div>
+      <div class="thumbs">${g.files.map((f, i) => `<img loading="lazy" src="${shotUrl(g, f)}" alt="${esc(f)}" title="${esc(f)}" data-act="v-open" data-g="${gi}" data-i="${i}">`).join('')}</div>
+    </div>`).join('')
+    : `<div class="muted">Henüz resim yok. Ajanlar <code>agent-miner show &lt;resim|klasör&gt; --title "…"</code> ile buraya resim gönderir. Bir ajana "ekran görüntüsünü bana göster" demen yeter.</div>`;
+}
+
+function openViewer(gi, i) {
+  if (!shots()[gi]) return;
+  ui.view = { gi, i }; $('#viewer').classList.remove('hidden'); renderViewer();
+}
+function closeViewer() { ui.view = null; $('#viewer').classList.add('hidden'); $('#vImg').removeAttribute('src'); }
+function renderViewer() {
+  if (!ui.view) return;
+  const g = shots()[ui.view.gi]; if (!g) return closeViewer();
+  const i = Math.max(0, Math.min(g.files.length - 1, ui.view.i)); ui.view.i = i;
+  $('#vImg').src = shotUrl(g, g.files[i]); $('#vImg').alt = g.files[i];
+  $('#vCap').textContent = `${g.title || 'Başlıksız'} · ${g.agent}${g.task ? ' · ' + g.task : ''} · ${ago(g.at)} · ${g.files[i]}`;
+  $('#vCnt').textContent = `${i + 1} / ${g.files.length}`;
+  $('[data-act=v-prev]').disabled = i === 0;
+  $('[data-act=v-next]').disabled = i === g.files.length - 1;
+  $('#vStrip').innerHTML = g.files.length > 1 ? g.files.map((f, k) => `<img class="${k === i ? 'on' : ''}" src="${shotUrl(g, f)}" data-act="v-open" data-g="${ui.view.gi}" data-i="${k}" alt="">`).join('') : '';
+  $('#vStrip .on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  markSeen([g.id]);
+}
+function viewStep(d) { if (!ui.view) return; const g = shots()[ui.view.gi]; const n = ui.view.i + d; if (g && n >= 0 && n < g.files.length) { ui.view.i = n; renderViewer(); } }
+// ↑ newer post, ↓ older post (shots are newest first).
+function viewGroup(d) { if (!ui.view) return; const gi = ui.view.gi + d; if (shots()[gi]) { ui.view = { gi, i: 0 }; renderViewer(); } }
+let vTouchX = null;
+$('#vStage').addEventListener('touchstart', (e) => { vTouchX = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+$('#vStage').addEventListener('touchend', (e) => {
+  if (vTouchX == null) return; const dx = e.changedTouches[0].clientX - vTouchX; vTouchX = null;
+  if (Math.abs(dx) > 50) viewStep(dx < 0 ? 1 : -1);
+}, { passive: true });
+$('#viewer').addEventListener('mousedown', (e) => { if (e.target.id === 'vStage') closeViewer(); });
+$('#gallery').addEventListener('mousedown', (e) => { if (e.target.id === 'gallery') $('#gallery').classList.add('hidden'); });
+document.addEventListener('keydown', (e) => {
+  if (!ui.view) return;
+  const k = { ArrowLeft: () => viewStep(-1), ArrowRight: () => viewStep(1), ArrowUp: () => viewGroup(-1), ArrowDown: () => viewGroup(1), Escape: closeViewer }[e.key];
+  if (k) { e.preventDefault(); e.stopImmediatePropagation(); k(); }
+}, true);
 
 function ding() {
   try {
@@ -833,7 +947,7 @@ async function refresh() {
     const s2 = [ui.project, (S?.agents || []).map((a) => a.name + a.role).join(','), window.innerWidth, window.innerHeight].join('|');
     if (s2 !== sig) { sig = s2; layout(); }
     else placeStations();
-    renderHud(); renderPlates(); renderDetails(); renderQuest();
+    renderHud(); renderPlates(); renderDetails(); renderQuest(); renderGallery();
   } catch (e) { toast('Bağlantı yok: ' + e.message); }
   finally { busy = false; }
 }
@@ -852,15 +966,22 @@ function confirmTwice(btn) {
 
 document.addEventListener('click', (e) => {
   const proj = e.target.closest('[data-project]');
-  if (proj) { ui.project = proj.dataset.project; store('am.project', ui.project); closeDet(); closeTerm(); return refresh(); }
+  if (proj) { ui.project = proj.dataset.project; store('am.project', ui.project); closeDet(); closeTerm(); closeViewer(); $('#gallery').classList.add('hidden'); return refresh(); }
   const hit = e.target.closest('.hit');
   if (hit) return openTerm(hit.dataset.agent);
   const btn = e.target.closest('[data-act]');
   const plate = e.target.closest('.plate');
-  if (plate && (!btn || btn.dataset.act !== 'details')) return openTerm(plate.dataset.agent);
+  if (plate && (!btn || !['details', 'pic'].includes(btn.dataset.act))) return openTerm(plate.dataset.agent);
   if (!btn) return;
   const a = btn.dataset.act;
   if (a === 'details') return openDet(plate.dataset.agent);
+  if (a === 'pic') { const g = unseenOf(plate.dataset.agent); return g && openViewer(shots().indexOf(g), 0); }
+  if (a === 'gallery') return openGallery();
+  if (a === 'close-gal') return $('#gallery').classList.add('hidden');
+  if (a === 'close-viewer') return closeViewer();
+  if (a === 'v-prev') return viewStep(-1);
+  if (a === 'v-next') return viewStep(1);
+  if (a === 'v-open') return openViewer(+btn.dataset.g, +btn.dataset.i);
   if (a === 'close-det') return closeDet();
   if (a === 'term-open') { closeDet(); return openTerm(btn.dataset.agent); }
   if (a === 'close-term') return closeTerm();
@@ -914,6 +1035,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (typing()) return t.blur();
     if (!$('#projwin').classList.contains('hidden')) return $('#projwin').classList.add('hidden');
+    if (!$('#gallery').classList.contains('hidden')) return $('#gallery').classList.add('hidden');
     if (ui.term) return closeTerm();
     if (ui.det) return closeDet();
     if (ui.quest) { ui.quest = false; $('#quest').classList.remove('open'); }

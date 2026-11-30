@@ -11,13 +11,14 @@ import { promisify } from 'node:util';
 import { homedir } from 'node:os';
 import { readFile, rm } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { agentPane, collectAgents, collectTests } from '../lib/agents.mjs';
 import * as B from '../lib/board.mjs';
 import { HOME, listProjects, projectDir, readJson, safeName, slug } from '../lib/state.mjs';
 import { capture, livePanes, sendKey, sendText } from '../lib/tmux.mjs';
 import { openTerminal } from '../lib/tty.mjs';
+import { IMAGE_TYPES, listShots, shotFile } from '../lib/shots.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const CLI = fileURLToPath(new URL('../bin/agent-miner', import.meta.url));
@@ -72,6 +73,7 @@ async function projectState(project) {
     agents,
     tests: await collectTests(project),
     board: B.loadBoard(project),
+    shots: listShots(project, 60),
     statuses: B.STATUSES,
   };
 }
@@ -172,6 +174,13 @@ async function handle(req, res) {
     }
     if (req.method === 'GET' && url.pathname === '/api/overview') return json(res, 200, await overview());
     if (req.method === 'GET' && url.pathname === '/api/state') return json(res, 200, await projectState(projectOf(q('project'))));
+    if (req.method === 'GET' && url.pathname === '/api/shot') {
+      const f = shotFile(projectOf(q('project')), q('id'), q('file'));
+      if (!f) return json(res, 404, { error: 'resim yok' });
+      // Agent-made files: never let one run as a page on this origin (an SVG could carry script).
+      return res.writeHead(200, { 'Content-Type': IMAGE_TYPES[extname(f).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'max-age=31536000, immutable',
+        'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" }).end(await readFile(f));
+    }
     if (req.method === 'GET' && url.pathname === '/api/pane') {
       return json(res, 200, { text: await capture(await paneOf(projectOf(q('project')), q('agent')), Math.max(60, Math.min(3000, Number(q('lines')) || 60))) });
     }
