@@ -62,10 +62,20 @@ try {
       state.status = 'working';
       break;
     case 'Notification':
-      // Permission prompts and "waiting for your input" both arrive here.
-      Object.assign(state, { status: 'waiting', lastMessage: clip(input.message, 200) });
-      summary = `Bekliyor: ${state.lastMessage}`;
+    {
+      // Permission prompts and the idle reminder ("Claude is waiting for your input",
+      // sent a minute after a turn ends) both arrive here. Only a real question needs you.
+      const msg = String(input.message || '');
+      const idle = input.notification_type === 'idle_prompt' || /waiting for your input/i.test(msg);
+      if (idle) {
+        if (state.status !== 'waiting') Object.assign(state, { status: 'idle' });
+        summary = 'Boşta, prompt bekliyor';
+      } else {
+        Object.assign(state, { status: 'waiting', lastMessage: clip(msg, 200) });
+        summary = `Bekliyor: ${state.lastMessage}`;
+      }
       break;
+    }
     case 'Stop':
       Object.assign(state, { status: 'idle', activity: 'Bitti, sıradaki prompt bekleniyor' });
       summary = 'Turu bitirdi';
